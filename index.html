@@ -1,0 +1,2253 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>电子礼簿系统</title>
+
+    <link href="./dist/css/bootstrap.min.css" rel="stylesheet" />
+    <link href="./dist/css/bootstrap-icons.min.css" rel="stylesheet" />
+    <link href="./dist/css/swiper-bundle.min.css" rel="stylesheet" />
+    <script src="./dist/js/vue.global.min.js"></script>
+    <script src="./dist/js/xlsx.full.min.js"></script>
+    <script src="./dist/js/bootstrap.bundle.min.js"></script>
+    <script src="./dist/js/swiper-bundle.min.js"></script>
+    <script src="./dist/js/html2canvas.min.js"></script>
+    <script src="./dist/js/jspdf.umd.min.js"></script>
+    <script src="./dist/js/GiftListPDF.js"></script>
+    <script src="./dist/js/draggableDirective.js"></script>
+
+    <style>
+      /* ==================== 主题样式 ==================== */
+      :root {
+        --default-font: "Inter", "Microsoft YaHei", sans-serif;
+        --book-font: "KaiTi", "楷体", serif;
+      }
+
+      body {
+        font-family: var(--default-font);
+        background-color: #f8f9fa;
+      }
+
+      /* 喜庆红 主题 */
+      .theme-festive {
+        --theme-color: #c00;
+        --theme-color-rgb: 192, 0, 0;
+        --theme-bg: #dc3545;
+        --theme-text: #fff;
+        --theme-hover: rgb(169, 71, 71);
+        --theme-main-bg: #ffe8ea;
+        --theme-gift-hover: #ffc9ce;
+      }
+
+      /* 肃穆灰 主题 */
+      .theme-solemn {
+        --theme-color: #374151;
+        --theme-color-rgb: 55, 65, 81;
+        --theme-bg: #6c757d;
+        --theme-text: #fff;
+        --theme-hover: #1f2937;
+        --theme-main-bg: #f3f4f6;
+        --theme-gift-hover: #e5e7eb;
+      }
+
+      .navbar-custom {
+        background-color: var(--theme-bg, #c0392b);
+        color: var(--theme-text, #fff);
+        transition: background-color 0.25s ease;
+      }
+
+      .btn-theme {
+        background-color: var(--theme-color, #c0392b);
+        border-color: var(--theme-color, #c0392b);
+        color: var(--theme-text, #fff);
+        transition: background-color 0.2s ease, border-color 0.2s ease;
+      }
+      .btn-theme:hover {
+        background-color: var(--theme-hover, #a00);
+        border-color: var(--theme-hover, #a00);
+        color: var(--theme-text, #fff);
+      }
+      .text-theme {
+        color: var(--theme-color, #c0392b) !important;
+      }
+
+      /* ==================== 礼簿样式 (核心) ==================== */
+      .giftbook-main {
+        padding: 2rem clamp(1rem, 4vw, 4rem);
+        display: flex;
+        justify-content: center;
+        align-items: flex-start;
+        min-height: 0;
+        user-select: none;
+        -webkit-user-select: none;
+        position: relative;
+        background-color: var(--theme-main-bg, #ffe8ea);
+      }
+
+      .giftbook-swiper {
+        width: 100%;
+        height: 100%;
+        padding: 0 2px;
+      }
+
+      .giftbook-swiper .swiper-slide {
+        display: flex;
+        justify-content: center;
+        border: 2px solid var(--theme-color, #c0392b);
+        border-left: 0;
+        overflow: hidden;
+      }
+
+      .giftbook-swiper .swiper-slide:first-of-type {
+        border-left: 2px solid var(--theme-color, #c0392b);
+      }
+
+      .giftbook-nav-btn {
+        position: absolute;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 45px;
+        height: 45px;
+        color: var(--theme-color, #c0392b);
+        display: flex;
+        align-items: center;
+        z-index: 5;
+        cursor: pointer;
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+      }
+
+      .giftbook-nav-btn--prev {
+        left: 0;
+      }
+
+      .giftbook-nav-btn--next {
+        right: 0;
+      }
+
+      .giftbook-nav-btn.swiper-button-disabled {
+        opacity: 0.35;
+        pointer-events: none;
+      }
+
+      .giftbook-main *,
+      .gift-book-container * {
+        user-select: none;
+        -webkit-user-select: none;
+      }
+
+      .gift-book-container {
+        width: 100%;
+        max-width: 1400px;
+        min-height: calc(100% - 2rem);
+        padding: 1.5rem clamp(1rem, 4vw, 2rem);
+        border-radius: 1.2rem;
+        background: #fff;
+        border: 1px solid rgba(192, 57, 43, 0.15);
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.08);
+        display: grid;
+        grid-template-columns: repeat(var(--visible-columns, 12), minmax(80px, 1fr));
+        gap: 1rem;
+        justify-items: stretch;
+        align-items: stretch;
+        position: relative;
+        overflow: hidden;
+      }
+
+      .gift {
+        width: 100%;
+        min-height: 420px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        align-items: center;
+        border-right: 0;
+        padding: 12px 0;
+        font-family: var(--book-font);
+        font-weight: bold;
+        text-align: center;
+        cursor: pointer;
+      }
+
+      .gift:hover {
+        background-color: var(--theme-gift-hover, #ffc9ce);
+      }
+
+      .gift--placeholder .gift-name,
+      .gift--placeholder .gift-amount-chinese {
+        color: transparent !important;
+        text-shadow: none;
+      }
+
+      .gift--placeholder .gift-amount-numeric {
+        color: transparent;
+        border-top-color: rgba(173, 72, 55, 0.2);
+      }
+
+      .gift--new {
+        animation: giftPulse 0.8s ease;
+        box-shadow: 0 0 0 0 rgba(255, 136, 102, 0.6);
+      }
+
+      @keyframes giftPulse {
+        0% {
+          box-shadow: 0 0 0 0 rgba(255, 136, 102, 0.6);
+          transform: scale(0.96);
+        }
+        100% {
+          box-shadow: 0 0 0 25px rgba(255, 136, 102, 0);
+          transform: scale(1);
+        }
+      }
+
+      /* 竖排文字 */
+      .vertical-text {
+        writing-mode: vertical-lr;
+        text-orientation: mixed;
+        letter-spacing: 2px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        line-height: 1.2;
+      }
+
+      .gift-name {
+        font-size: var(--gift-name-size, 24px);
+        color: var(--gift-name-color, #333);
+        font-family: var(--gift-name-font, var(--book-font));
+        flex: 3;
+      }
+
+      .gift-label {
+        font-size: var(--gift-label-size, 22px);
+        color: var(--gift-label-color, var(--theme-color));
+        font-family: var(--gift-label-font, var(--book-font));
+        flex: 2;
+        width: 100%;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        border-bottom: 2px solid var(--theme-color, #c0392b);
+        border-top: 2px solid var(--theme-color, #c0392b);
+        margin: 10px 0;
+        padding: 5px 0;
+      }
+
+      .gift-amount-chinese {
+        font-size: var(--gift-amount-size, 20px);
+        color: var(--gift-amount-color, #333);
+        font-family: var(--gift-amount-font, var(--book-font));
+        flex: 3;
+      }
+
+      .gift-amount-numeric {
+        font-size: 12px;
+        color: #555;
+        font-family: var(--default-font);
+        margin-top: 5px;
+      }
+
+      .gift-empty-state {
+        grid-column: 1 / -1;
+        min-height: 420px;
+        border-radius: 1rem;
+        border: 1px dashed rgba(0, 0, 0, 0.1);
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        color: #888;
+        text-align: center;
+      }
+
+      .gift-empty-message {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        pointer-events: none;
+        color: #b6a29a;
+        font-size: 1.25rem;
+      }
+
+      @media (max-width: 1400px) {
+        .gift-book-container {
+          grid-template-columns: repeat(var(--visible-columns, 8), minmax(90px, 1fr));
+          padding: 1rem 1.5rem;
+        }
+      }
+
+      @media (max-width: 900px) {
+        .gift-book-container {
+          grid-template-columns: repeat(var(--visible-columns, 4), minmax(120px, 1fr));
+          padding: 1rem;
+          gap: 0.75rem;
+        }
+
+        .gift {
+          min-height: 360px;
+        }
+      }
+
+      @media (max-width: 640px) {
+        .gift-book-container {
+          grid-template-columns: repeat(var(--visible-columns, 3), minmax(140px, 1fr));
+        }
+      }
+
+      /* 辅助类 */
+      .vh-100 {
+        height: 100vh;
+      }
+      .flex-grow-1 {
+        flex-grow: 1;
+      }
+      .overflow-auto {
+        overflow: auto;
+      }
+      .cursor-pointer {
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <div class="vh-100 d-flex flex-column" :class="appBodyClass">
+        <!-- 加载遮罩 -->
+        <div v-if="isLoading" class="position-fixed top-0 start-0 vh-100 vw-100 d-flex justify-content-center align-items-center" style="background-color: rgba(255, 255, 255, 0.8); z-index: 9999">
+          <div class="spinner-border text-danger" role="status">
+            <span class="visually-hidden">Loading...</span>
+          </div>
+          <span class="ms-3 fs-5">系统加载中...</span>
+        </div>
+
+        <!-- 登录/选择事项界面 -->
+        <div v-if="!currentEvent" class="container-fluid flex-grow-1 d-flex justify-content-center align-items-center bg-light">
+          <div class="card shadow-sm" style="width: 25rem">
+            <div class="card-header bg-danger text-white fs-5 text-center">电子礼簿系统 Lite</div>
+            <div class="card-body p-4">
+              <div v-if="events.length > 0">
+                <h5 class="card-title">选择事项</h5>
+                <select class="form-select" v-model.number="selectedEventId">
+                  <option v-for="event in events" :key="event.id" :value="event.id">{{ event.name }}</option>
+                </select>
+                <button class="btn btn-danger w-100 mt-3" @click="handleUnlockEvent"><i class="bi bi-box-arrow-in-right me-2"></i>进入事项</button>
+                <hr />
+              </div>
+              <button class="btn btn-outline-danger w-100" @click="handleNewEvent"><i class="bi bi-plus-circle me-2"></i>创建新事项</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 主界面 -->
+        <template v-if="currentEvent">
+          <!-- 1. 顶部导航栏 -->
+          <nav class="navbar navbar-expand-lg navbar-dark navbar-custom px-3 shadow-sm">
+            <!-- 事项选择 -->
+            <a class="navbar-brand dropdown-toggle" href="#" @click.prevent="showEventSwitcher = !showEventSwitcher"> {{ currentEvent.name }} </a>
+
+            <!-- 事项切换下拉（替换 setup 界面） -->
+            <div class="dropdown-menu" :class="{ show: showEventSwitcher }" style="position: absolute; top: 50px">
+              <a class="dropdown-item" href="#" @click.prevent="logout"><i class="bi bi-box-arrow-in-left me-2"></i>切换事项</a>
+              <a class="dropdown-item" href="#" @click.prevent="handleNewEvent"><i class="bi bi-plus-circle me-2"></i>创建新事项</a>
+            </div>
+
+            <div class="ms-auto d-flex align-items-center gap-2">
+              <!-- 添加礼金 -->
+              <button class="btn btn-sm btn-outline-light fw-bold" @click="handleAddGift"><i class="bi bi-plus-lg me-1"></i> 添加礼金</button>
+              <!-- 操作下拉 -->
+              <div class="dropdown">
+                <button class="btn btn-sm btn-outline-light dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-gear-fill me-1"></i> 操作</button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                  <li>
+                    <a class="dropdown-item" href="#" @click.prevent="handleEditEvent"><i class="bi bi-pencil-square me-2"></i>编辑事项</a>
+                  </li>
+                  <li>
+                    <a class="dropdown-item" href="#" @click.prevent="handleDeleteEvent"><i class="bi bi-trash3 me-2"></i>删除事项</a>
+                  </li>
+                  <li><hr class="dropdown-divider" /></li>
+                  <li>
+                    <a class="dropdown-item" href="#" @click.prevent="handleShowSettings"><i class="bi bi-palette me-2"></i>礼簿设置</a>
+                  </li>
+                  <li>
+                    <a class="dropdown-item" href="#" @click.prevent="handleShowStats"><i class="bi bi-bar-chart-line me-2"></i>查看统计</a>
+                  </li>
+                  <li><hr class="dropdown-divider" /></li>
+                  <li>
+                    <a class="dropdown-item" href="#" @click.prevent="handleExportExcel"><i class="bi bi-file-earmark-excel me-2"></i>导出Excel</a>
+                  </li>
+                  <li>
+                    <a class="dropdown-item" href="#" @click.prevent="handleExportPDF"><i class="bi bi-file-earmark-pdf me-2"></i>导出PDF</a>
+                  </li>
+                </ul>
+              </div>
+              <button class="btn btn-sm btn-link nav-link ms-1" @click="toggleFullscreen">
+                <i :class="isFullscreen ? 'bi bi-fullscreen-exit' : 'bi bi-arrows-fullscreen'"></i>
+              </button>
+            </div>
+          </nav>
+
+          <!-- 2. 辅助区 (筛选/分页/统计) -->
+          <div class="container-fluid p-2 bg-light border-bottom shadow-sm">
+            <div class="row g-2 align-items-center">
+              <!-- 筛选区 -->
+              <div class="col-lg-5 d-flex gap-2">
+                <input type="text" class="form-control form-control-sm" placeholder="按姓名查找..." v-model="searchTerm" />
+                <select class="form-select form-select-sm" v-model="paymentFilter">
+                  <option value="all">所有收款方式</option>
+                  <option value="现金">现金</option>
+                  <option value="微信">微信</option>
+                  <option value="支付宝">支付宝</option>
+                  <option value="其他">其他</option>
+                </select>
+                <select class="form-select form-select-sm" v-model="sortOrder">
+                  <option value="default">默认排序</option>
+                  <option value="time-desc">按时间倒序</option>
+                  <option value="amount-asc">按金额升序</option>
+                  <option value="amount-desc">按金额降序</option>
+                </select>
+              </div>
+
+              <div class="col-lg-7 text-end ms-auto">
+                <span class="badge bg-secondary me-2 fs-6"> 总人数: <span class="fw-bold">{{ stats.totalPeople }}</span> </span>
+                <span class="badge text-bg-danger fs-6"> 总金额: <span class="fw-bold">{{ formatCurrency(stats.totalAmount) }}</span> </span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3. 主体 (礼簿) -->
+          <main class="giftbook-main flex-grow-1" :style="mainStyle">
+            <template v-if="virtualSlides.length">
+              <div v-show="virtualSlides.length > 12" class="giftbook-nav-btn giftbook-nav-btn--prev swiper-button-prev" aria-label="上一组"></div>
+              <div class="swiper giftbook-swiper" ref="swiperRef">
+                <div class="swiper-wrapper"></div>
+              </div>
+              <div v-show="virtualSlides.length > 12" class="giftbook-nav-btn giftbook-nav-btn--next swiper-button-next" aria-label="下一组"></div>
+            </template>
+            <div v-else class="gift-empty-container">
+              <div class="gift-empty-message">暂无礼金记录，点击"添加礼金"开始录入</div>
+            </div>
+          </main>
+        </template>
+
+        <!-- ==================== Modals ==================== -->
+
+        <!-- 事项管理 Modal -->
+        <div class="modal fade" id="eventModal" tabindex="-1" aria-labelledby="eventModalLabel" aria-hidden="true">
+          <div class="modal-dialog modal-dialog-centered" v-draggable>
+            <div class="modal-content">
+              <form @submit.prevent="saveEvent">
+                <div class="modal-header">
+                  <h5 class="modal-title" id="eventModalLabel">{{ eventForm.id ? '编辑' : '新建' }}事项</h5>
+                  <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                  <div class="mb-3">
+                    <label for="eventName" class="form-label">事项名称</label>
+                    <input type="text" class="form-control" id="eventName" v-model="eventForm.name" required />
+                  </div>
+                  <div class="mb-3">
+                    <label for="eventPassword" class="form-label">管理密码 <span v-if="eventForm.id" class="text-muted">(留空则不修改)</span></label>
+                    <input type="password" class="form-control" id="eventPassword" v-model="eventForm.password" :required="!eventForm.id" />
+                  </div>
+                  <div class="mb-3">
+                    <label class="form-label">界面风格</label>
+                    <div class="form-check">
+                      <input class="form-check-input" type="radio" name="eventStyle" id="styleFestive" value="festive" v-model="eventForm.style" />
+                      <label class="form-check-label" for="styleFestive">喜庆红</label>
+                    </div>
+                    <div class="form-check">
+                      <input class="form-check-input" type="radio" name="eventStyle" id="styleSolemn" value="solemn" v-model="eventForm.style" />
+                      <label class="form-check-label" for="styleSolemn">肃穆灰</label>
+                    </div>
+                  </div>
+                </div>
+                <div class="modal-footer">
+                  <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                  <button type="submit" class="btn btn-danger">保存</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+
+        <!-- 礼金录入/编辑 Modal -->
+        <div class="modal fade" id="giftModal" tabindex="-1" aria-labelledby="giftModalLabel" aria-hidden="true">
+          <div class="modal-dialog modal-dialog-centered" v-draggable>
+            <div class="modal-content">
+              <form @submit.prevent="saveGift">
+                <div class="modal-header">
+                  <h5 class="modal-title" id="giftModalLabel">{{ giftForm.id ? '编辑' : '添加' }}礼金</h5>
+                  <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                  <div class="mb-3">
+                    <label for="guestName" class="form-label">姓名</label>
+                    <input type="text" class="form-control" id="guestName" v-model="giftForm.name" required maxlength="7" />
+                  </div>
+                  <div class="mb-3">
+                    <label for="giftAmount" class="form-label">金额 (元)</label>
+                    <input type="number" class="form-control" id="giftAmount" v-model.number="giftForm.amount" required maxlength="10" oninput="value=value.replace(/[^\d]/g,'').slice(0,9)" />
+                  </div>
+                  <div class="mb-3" v-if="giftForm.amount > 0">
+                    <label class="form-label">大写金额</label>
+                    <div class="form-control-plaintext fs-5 text-theme fw-bold">{{ amountToChinese(giftForm.amount) }}</div>
+                  </div>
+                  <div class="mb-3">
+                    <label class="form-label">收款类型</label>
+                    <div>
+                      <div class="form-check form-check-inline">
+                        <input class="form-check-input" type="radio" name="paymentType" id="typeCash" value="现金" v-model="giftForm.type" />
+                        <label class="form-check-label" for="typeCash">现金</label>
+                      </div>
+                      <div class="form-check form-check-inline">
+                        <input class="form-check-input" type="radio" name="paymentType" id="typeWeChat" value="微信" v-model="giftForm.type" />
+                        <label class="form-check-label" for="typeWeChat">微信</label>
+                      </div>
+                      <div class="form-check form-check-inline">
+                        <input class="form-check-input" type="radio" name="paymentType" id="typeAliPay" value="支付宝" v-model="giftForm.type" />
+                        <label class="form-check-label" for="typeAliPay">支付宝</label>
+                      </div>
+                      <div class="form-check form-check-inline">
+                        <input class="form-check-input" type="radio" name="paymentType" id="typeOther" value="其他" v-model="giftForm.type" />
+                        <label class="form-check-label" for="typeOther">其他</label>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="mb-3">
+                    <label for="giftRemark" class="form-label">备注 (选填)</label>
+                    <textarea class="form-control" id="giftRemark" rows="2" v-model="giftForm.remark"></textarea>
+                  </div>
+                </div>
+                <div class="modal-footer d-flex justify-content-between">
+                  <button v-if="giftForm.id" type="button" class="btn btn-outline-danger" @click="handleDeleteGift(giftForm.id)"><i class="bi bi-trash3"></i> 删除</button>
+                  <div class="ms-auto">
+                    <button type="button" class="btn btn-secondary me-2" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-danger">保存</button>
+                  </div>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+
+        <!-- 礼金详情 Modal -->
+        <div class="modal fade" id="giftDetailModal" tabindex="-1" aria-labelledby="giftDetailModalLabel" aria-hidden="true">
+          <div class="modal-dialog modal-dialog-centered" v-draggable>
+            <div class="modal-content">
+              <div class="modal-header">
+                <h5 class="modal-title" id="giftDetailModalLabel">礼金详情</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+              </div>
+              <div class="modal-body" v-if="giftDetail">
+                <div class="mb-3">
+                  <small class="text-muted">姓名</small>
+                  <p class="fs-5 mb-0">{{ giftDetail.name }}</p>
+                </div>
+                <div class="mb-3">
+                  <small class="text-muted">金额</small>
+                  <p class="fs-4 mb-0 text-danger">{{ formatCurrency(giftDetail.amount) }}</p>
+                  <small class="text-muted">大写：{{ amountToChinese(giftDetail.amount) }}</small>
+                </div>
+                <div class="mb-3">
+                  <small class="text-muted">收款方式</small>
+                  <p class="mb-0">{{ giftDetail.type }}</p>
+                </div>
+                <div class="mb-3">
+                  <small class="text-muted">备注</small>
+                  <p class="mb-0">{{ giftDetail.remark || '无' }}</p>
+                </div>
+                <div class="row">
+                  <div class="col-6">
+                    <small class="text-muted">录入时间</small>
+                    <p class="mb-0">{{ formatDateTime(giftDetail.createdAt) }}</p>
+                  </div>
+                  <div class="col-6">
+                    <small class="text-muted">最后修改</small>
+                    <p class="mb-0">{{ formatDateTime(giftDetail.updatedAt) }}</p>
+                  </div>
+                </div>
+              </div>
+              <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">关闭</button>
+                <template v-if="giftDetail">
+                  <button type="button" class="btn btn-theme" @click="handleEditGift(giftDetail, true)"><i class="bi bi-pencil-square me-1"></i> 编辑</button>
+                  <button type="button" class="btn btn-danger" @click="handleDeleteGift(giftDetail.id, true)"><i class="bi bi-trash me-1"></i> 删除</button>
+                </template>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 密码确认 Modal -->
+        <div class="modal fade" id="passwordModal" tabindex="-1" aria-labelledby="passwordModalLabel" aria-hidden="true">
+          <div class="modal-dialog modal-sm modal-dialog-centered" v-draggable>
+            <div class="modal-content">
+              <div class="modal-header">
+                <h5 class="modal-title" id="passwordModalLabel">需要验证</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+              </div>
+              <div class="modal-body">
+                <p>{{ passwordContext.reason }}</p>
+                <input type="password" class="form-control" v-model="passwordInput" @keyup.enter="submitPassword" />
+                <div v-if="passwordError" class="text-danger mt-2 small">{{ passwordError }}</div>
+              </div>
+              <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" @click="cancelPassword">取消</button>
+                <button type="button" class="btn btn-danger" @click="submitPassword">确认</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 礼簿设置 Modal -->
+        <div class="modal fade" id="settingsModal" tabindex="-1" aria-labelledby="settingsModalLabel" aria-hidden="true">
+          <div class="modal-dialog modal-lg modal-dialog-centered" v-draggable>
+            <div class="modal-content">
+              <div class="modal-header">
+                <h5 class="modal-title" id="settingsModalLabel">礼簿设置</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+              </div>
+              <div class="modal-body">
+                <div class="mb-3">
+                  <label for="bgUpload" class="form-label">礼簿背景图</label>
+                  <input class="form-control" type="file" id="bgUpload" @change="handleBgUpload" accept="image/*" />
+                  <button v-if="settingsForm.background" class="btn btn-sm btn-outline-danger mt-2" @click="clearBgImage">清除背景图</button>
+                </div>
+
+                <hr />
+                <div class="mb-3">
+                  <label for="displayCount" class="form-label">显示数量</label>
+                  <input type="number" class="form-control" id="displayCount" v-model.number="settingsForm.displayCount" min="1" max="24" />
+                  <small class="text-muted">每页显示的礼金数量（1-24）</small>
+                </div>
+                <div class="mb-3">
+                  <h6 class="mb-2">字体设置</h6>
+                  <button class="btn btn-sm btn-outline-secondary mb-2" @click="loadLocalFonts"><i class="bi bi-fonts me-1"></i> 加载本地字体</button>
+                  <div class="row g-3">
+                    <!-- 姓名 -->
+                    <div class="col-md-4">
+                      <label class="form-label fw-bold">姓名</label>
+                      <select class="form-select form-select-sm mb-2" v-model="settingsForm.fontName.family">
+                        <option v-for="font in localFonts" :key="font" :value="font" :style="fontOptionStyle(font)">{{ font }}</option>
+                      </select>
+                      <div class="input-group input-group-sm mb-2">
+                        <input type="number" class="form-control" min="16" max="72" v-model.number="settingsForm.fontName.size" placeholder="字号 (px)" />
+                        <span class="input-group-text">px</span>
+                      </div>
+                      <input type="color" class="form-control form-control-sm form-control-color" v-model="settingsForm.fontName.color" />
+                    </div>
+                    <!-- 标签 -->
+                    <div class="col-md-4">
+                      <label class="form-label fw-bold">标签 (贺礼)</label>
+                      <select class="form-select form-select-sm mb-2" v-model="settingsForm.fontLabel.family">
+                        <option v-for="font in localFonts" :key="font" :value="font" :style="fontOptionStyle(font)">{{ font }}</option>
+                      </select>
+                      <div class="input-group input-group-sm mb-2">
+                        <input type="number" class="form-control" min="14" max="64" v-model.number="settingsForm.fontLabel.size" placeholder="字号 (px)" />
+                        <span class="input-group-text">px</span>
+                      </div>
+                      <input type="color" class="form-control form-control-sm form-control-color" v-model="settingsForm.fontLabel.color" />
+                    </div>
+                    <!-- 金额 -->
+                    <div class="col-md-4">
+                      <label class="form-label fw-bold">金额 (大写)</label>
+                      <select class="form-select form-select-sm mb-2" v-model="settingsForm.fontAmount.family">
+                        <option v-for="font in localFonts" :key="font" :value="font" :style="fontOptionStyle(font)">{{ font }}</option>
+                      </select>
+                      <div class="input-group input-group-sm mb-2">
+                        <input type="number" class="form-control" min="14" max="64" v-model.number="settingsForm.fontAmount.size" placeholder="字号 (px)" />
+                        <span class="input-group-text">px</span>
+                      </div>
+                      <input type="color" class="form-control form-control-sm form-control-color" v-model="settingsForm.fontAmount.color" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+                <button type="button" class="btn btn-danger" @click="saveSettings">保存设置</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 统计 Modal -->
+        <div class="modal fade" id="statsModal" tabindex="-1" aria-labelledby="statsModalLabel" aria-hidden="true">
+          <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable" v-draggable>
+            <div class="modal-content">
+              <div class="modal-header">
+                <h5 class="modal-title" id="statsModalLabel">礼金统计 ({{ currentEvent?.name }})</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+              </div>
+              <div class="modal-body">
+                <div class="row text-center mb-3">
+                  <div class="col-6">
+                    <div class="card bg-light">
+                      <div class="card-body">
+                        <h6 class="card-subtitle mb-2 text-muted">总金额</h6>
+                        <h4 class="card-title text-danger">{{ formatCurrency(stats.totalAmount) }}</h4>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="col-6">
+                    <div class="card bg-light">
+                      <div class="card-body">
+                        <h6 class="card-subtitle mb-2 text-muted">总人数</h6>
+                        <h4 class="card-title text-primary">{{ stats.totalPeople }}</h4>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="row g-2 align-items-end mb-3">
+                  <div class="col-md-8">
+                    <label class="form-label small">按姓名 / 备注搜索</label>
+                    <input type="text" class="form-control" placeholder="输入关键词" v-model.trim="statsFilters.keyword" />
+                  </div>
+                  <div class="col-md-4">
+                    <label class="form-label small">收款方式</label>
+                    <select class="form-select" v-model="statsFilters.payment">
+                      <option value="all">全部方式</option>
+                      <option value="现金">现金</option>
+                      <option value="微信">微信</option>
+                      <option value="支付宝">支付宝</option>
+                      <option value="其他">其他</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="table-responsive mb-3">
+                  <table class="table table-striped table-sm align-middle">
+                    <thead>
+                      <tr>
+                        <th style="width: 60px">序号</th>
+                        <th>姓名</th>
+                        <th style="width: 140px">金额</th>
+                        <th style="width: 120px">收款方式</th>
+                        <th>备注</th>
+                        <th style="width: 160px">录入时间</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr v-for="(gift, index) in statsFilteredGifts" :key="gift.id">
+                        <td>{{ index + 1 }}</td>
+                        <td>{{ gift.name }}</td>
+                        <td>{{ formatCurrency(gift.amount) }}</td>
+                        <td>{{ gift.type }}</td>
+                        <td>{{ gift.remark || '—' }}</td>
+                        <td>{{ formatDateTime(gift.createdAt) }}</td>
+                      </tr>
+                      <tr v-if="!statsFilteredGifts.length">
+                        <td colspan="6" class="text-center text-muted py-3">暂无匹配的数据</td>
+                      </tr>
+                    </tbody>
+                    <tfoot>
+                      <tr class="fw-semibold">
+                        <td colspan="2">当前筛选汇总</td>
+                        <td>{{ formatCurrency(statsFilteredSummary.totalAmount) }}</td>
+                        <td colspan="3">共 {{ statsFilteredSummary.totalPeople }} 人</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+                <h6 class="mt-4">按收款方式统计</h6>
+                <ul class="list-group">
+                  <li v-for="(amount, type) in paymentStats" :key="type" class="list-group-item d-flex justify-content-between align-items-center">
+                    {{ type }}
+                    <span class="badge bg-danger rounded-pill">{{ formatCurrency(amount) }}</span>
+                  </li>
+                </ul>
+              </div>
+              <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- End #app -->
+
+    <script>
+      const { createApp, ref, computed, watch, onMounted, onBeforeUnmount, reactive, nextTick } = Vue;
+
+      // ==================== 常量定义 ====================
+      const CONSTANTS = {
+        DB_NAME: "GiftBookLiteDB",
+        DB_VERSION: 2,
+        DEFAULT_BG_PATH: "./dist/img/bg.jpg",
+        CACHE_NAME: "giftbook-images-v1",
+        PAYMENT_TYPES: ["现金", "微信", "支付宝", "其他"],
+        DEFAULT_FONTS: ["KaiTi", "SimSun", "SimHei", "Microsoft YaHei", "Arial", "Verdana"],
+      };
+
+      // ==================== 工具函数 ====================
+      const Utils = {
+        async hashPassword(password) {
+          const encoder = new TextEncoder();
+          const data = encoder.encode(password);
+          const hashBuffer = await crypto.subtle.digest("SHA-256", data);
+          const hashArray = Array.from(new Uint8Array(hashBuffer));
+          return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
+        },
+
+        formatCurrency(amount) {
+          return new Intl.NumberFormat("zh-CN", {
+            style: "currency",
+            currency: "CNY",
+          }).format(amount || 0);
+        },
+
+        formatPlainAmount(amount) {
+          const value = Number(amount || 0);
+          if (!Number.isFinite(value)) return "0";
+          const truncated = value >= 0 ? Math.floor(value) : Math.ceil(value);
+          return truncated.toLocaleString("zh-CN", {
+            minimumFractionDigits: 0,
+            maximumFractionDigits: 0,
+          });
+        },
+
+        formatDateTime(value) {
+          if (!value) return "-";
+          return new Date(value).toLocaleString("zh-CN", {
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit",
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit",
+          });
+        },
+
+        amountToChinese(n) {
+          if (typeof n !== "number" && typeof n !== "string") return "";
+          n = parseFloat(n);
+          if (isNaN(n) || n === null) return "";
+          if (n === 0) return "零";
+
+          const unit = "京亿万仟佰拾兆万仟佰拾亿仟佰拾万仟佰拾元角分";
+          let str = "";
+          let s = n.toString();
+
+          if (s.indexOf(".") > -1) {
+            s = (n * 100).toFixed(0);
+          } else {
+            s += "00";
+          }
+
+          if (s.length > unit.length) return "金额过大";
+
+          const unitSubstr = unit.substr(unit.length - s.length);
+
+          for (let i = 0; i < s.length; i++) {
+            str += "零壹贰叁肆伍陆柒捌玖".charAt(s.charAt(i)) + unitSubstr.charAt(i);
+          }
+
+          return str
+            .replace(/零(仟|佰|拾|角)/g, "零")
+            .replace(/(零)+/g, "零")
+            .replace(/零(兆|万|亿|元)/g, "$1")
+            .replace(/(兆|亿)万/g, "$1")
+            .replace(/(京|兆)亿/g, "$1")
+            .replace(/(京)兆/g, "$1")
+            .replace(/(亿)万/g, "$1")
+            .replace(/(京|兆|亿|仟|佰|拾)(万?)(.)/g, "$1$2$3")
+            .replace(/零元/g, "元")
+            .replace(/零分/g, "")
+            .replace(/零角/g, "零")
+            .replace(/元$/g, "元")
+            .replace(/角$/g, "角");
+        },
+
+        normalizeTheme(style) {
+          return style === "solemn" || style === "gray" ? "solemn" : "festive";
+        },
+
+        clampFontSize(value, fallback) {
+          const numeric = Number(
+            String(value ?? "")
+              .toString()
+              .replace(/px/gi, "")
+          );
+          if (!Number.isFinite(numeric)) return fallback;
+          return Math.min(96, Math.max(14, numeric));
+        },
+
+        normalizeFontConfig(config, fallback) {
+          return {
+            family: config?.family || fallback.family,
+            size: this.clampFontSize(config?.size ?? fallback.size, fallback.size),
+            color: config?.color || fallback.color,
+          };
+        },
+
+        createDefaultSettings(theme = "festive") {
+          const defaults = {
+            background: null,
+            displayCount: 12,
+          };
+          if (theme === "solemn") {
+            return {
+              ...defaults,
+              fontName: { family: "KaiTi", size: 22, color: "#374151" },
+              fontLabel: { family: "SimSun", size: 26, color: "#374151" },
+              fontAmount: { family: "KaiTi", size: 22, color: "#374151" },
+            };
+          }
+
+          return {
+            ...defaults,
+            fontName: { family: "KaiTi", size: 22, color: "#333333" },
+            fontLabel: { family: "SimSun", size: 26, color: "#cc0000" },
+            fontAmount: { family: "KaiTi", size: 22, color: "#333333" },
+          };
+        },
+
+        fontOptionStyle(font) {
+          return {
+            fontFamily: `'${font}', 'Noto Sans SC', 'Segoe UI', sans-serif`,
+          };
+        },
+      };
+
+      // ==================== Cache API 服务 ====================
+      class CacheService {
+        constructor() {
+          this.cacheName = CONSTANTS.CACHE_NAME;
+        }
+
+        async init() {
+          try {
+            const cache = await caches.open(this.cacheName);
+            const cachedResponse = await cache.match(CONSTANTS.DEFAULT_BG_PATH);
+
+            if (!cachedResponse) {
+              const response = await fetch(CONSTANTS.DEFAULT_BG_PATH);
+              if (response.ok) {
+                await cache.put(CONSTANTS.DEFAULT_BG_PATH, response);
+              }
+            }
+          } catch (error) {
+            console.warn("Cache initialization failed:", error);
+          }
+        }
+
+        async getBackgroundImage() {
+          try {
+            const cache = await caches.open(this.cacheName);
+            const response = await cache.match(CONSTANTS.DEFAULT_BG_PATH);
+
+            if (response) {
+              const blob = await response.blob();
+              return URL.createObjectURL(blob);
+            }
+          } catch (error) {
+            console.warn("Failed to get cached background:", error);
+          }
+          return null;
+        }
+
+        async setBackgroundImage(dataUrl) {
+          try {
+            const cache = await caches.open(this.cacheName);
+            const blob = await fetch(dataUrl).then((r) => r.blob());
+            const response = new Response(blob);
+            await cache.put(CONSTANTS.DEFAULT_BG_PATH, response);
+            return dataUrl;
+          } catch (error) {
+            console.error("Failed to cache background:", error);
+            return null;
+          }
+        }
+
+        async clearBackgroundImage() {
+          try {
+            const cache = await caches.open(this.cacheName);
+            await cache.delete(CONSTANTS.DEFAULT_BG_PATH);
+
+            const response = await fetch(CONSTANTS.DEFAULT_BG_PATH);
+            if (response.ok) {
+              await cache.put(CONSTANTS.DEFAULT_BG_PATH, response);
+            }
+          } catch (error) {
+            console.warn("Failed to clear background cache:", error);
+          }
+        }
+      }
+
+      // ==================== IndexedDB 服务 ====================
+      class DatabaseService {
+        constructor() {
+          this.db = null;
+        }
+
+        init() {
+          return new Promise((resolve, reject) => {
+            const request = indexedDB.open(CONSTANTS.DB_NAME, CONSTANTS.DB_VERSION);
+
+            request.onupgradeneeded = (event) => {
+              const db = event.target.result;
+
+              if (!db.objectStoreNames.contains("events")) {
+                db.createObjectStore("events", { keyPath: "id", autoIncrement: true });
+              }
+
+              if (!db.objectStoreNames.contains("gifts")) {
+                const giftStore = db.createObjectStore("gifts", { keyPath: "id", autoIncrement: true });
+                giftStore.createIndex("eventId", "eventId", { unique: false });
+              }
+
+              if (!db.objectStoreNames.contains("settings")) {
+                db.createObjectStore("settings", { keyPath: "eventId" });
+              }
+
+              if (!db.objectStoreNames.contains("session")) {
+                db.createObjectStore("session", { keyPath: "key" });
+              }
+            };
+
+            request.onsuccess = (event) => {
+              this.db = event.target.result;
+              resolve(this.db);
+            };
+
+            request.onerror = (event) => {
+              console.error("IndexedDB error:", event.target.error);
+              reject(event.target.error);
+            };
+          });
+        }
+
+        _transaction(storeName, mode, callback) {
+          return new Promise((resolve, reject) => {
+            const transaction = this.db.transaction(storeName, mode);
+            const store = transaction.objectStore(storeName);
+            const request = callback(store);
+
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = (e) => reject(e.target.error);
+          });
+        }
+
+        getAllEvents() {
+          return this._transaction("events", "readonly", (store) => store.getAll());
+        }
+
+        getEvent(id) {
+          return this._transaction("events", "readonly", (store) => store.get(id));
+        }
+
+        addEvent(event) {
+          return this._transaction("events", "readwrite", (store) => store.add(event));
+        }
+
+        updateEvent(event) {
+          return this._transaction("events", "readwrite", (store) => store.put(event));
+        }
+
+        deleteEvent(id) {
+          return this._transaction("events", "readwrite", (store) => store.delete(id));
+        }
+
+        getGiftsByEventId(eventId) {
+          return new Promise((resolve, reject) => {
+            const transaction = this.db.transaction("gifts", "readonly");
+            const store = transaction.objectStore("gifts");
+            const index = store.index("eventId");
+            const request = index.getAll(eventId);
+
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = (e) => reject(e.target.error);
+          });
+        }
+
+        addGift(gift) {
+          return this._transaction("gifts", "readwrite", (store) => store.add(gift));
+        }
+
+        updateGift(gift) {
+          return this._transaction("gifts", "readwrite", (store) => store.put(gift));
+        }
+
+        deleteGift(id) {
+          return this._transaction("gifts", "readwrite", (store) => store.delete(id));
+        }
+
+        deleteGiftsByEventId(eventId) {
+          return new Promise((resolve, reject) => {
+            const transaction = this.db.transaction("gifts", "readwrite");
+            const store = transaction.objectStore("gifts");
+            const index = store.index("eventId");
+            const request = index.openCursor(eventId);
+
+            request.onsuccess = (event) => {
+              const cursor = event.target.result;
+              if (cursor) {
+                cursor.delete();
+                cursor.continue();
+              } else {
+                resolve();
+              }
+            };
+            request.onerror = (e) => reject(e.target.error);
+          });
+        }
+
+        getSettings(eventId) {
+          return this._transaction("settings", "readonly", (store) => store.get(eventId));
+        }
+
+        saveSettings(eventId, settings) {
+          return this._transaction("settings", "readwrite", (store) => store.put({ eventId, ...settings }));
+        }
+
+        deleteSettings(eventId) {
+          return this._transaction("settings", "readwrite", (store) => store.delete(eventId));
+        }
+
+        getSession(key) {
+          return this._transaction("session", "readonly", (store) => store.get(key));
+        }
+
+        setSession(key, value) {
+          return this._transaction("session", "readwrite", (store) => store.put({ key, value }));
+        }
+
+        deleteSession(key) {
+          return this._transaction("session", "readwrite", (store) => store.delete(key));
+        }
+      }
+
+      // ==================== Vue 应用 ====================
+      const app = createApp({
+        setup() {
+          const dbService = new DatabaseService();
+          const cacheService = new CacheService();
+
+          // ==================== 响应式状态 ====================
+          const isLoading = ref(true);
+          const isFullscreen = ref(false);
+
+          const events = ref([]);
+          const selectedEventId = ref(null);
+          const currentEvent = ref(null);
+          const currentPasswordHash = ref(null);
+
+          const gifts = ref([]);
+          const lastAddedId = ref(null);
+
+          const showEventSwitcher = ref(false);
+          const swiperRef = ref(null);
+          let swiperInstance = null;
+          let pendingSwiperFocusLatest = true;
+          let highlightTimer = null;
+
+          const modals = reactive({
+            event: null,
+            gift: null,
+            giftDetail: null,
+            password: null,
+            settings: null,
+            stats: null,
+          });
+
+          const eventForm = ref({});
+          const giftForm = ref({});
+          const giftDetail = ref(null);
+
+          const passwordContext = ref({});
+          const passwordInput = ref("");
+          const passwordError = ref("");
+
+          const settingsForm = ref(Utils.createDefaultSettings());
+          const localFonts = ref(CONSTANTS.DEFAULT_FONTS);
+
+          const filters = reactive({
+            search: "",
+            payment: "all",
+            sort: "default",
+          });
+
+          const statsFilters = reactive({
+            keyword: "",
+            payment: "all",
+          });
+
+          // ==================== 计算属性 ====================
+          const appBodyClass = computed(() => {
+            const theme = Utils.normalizeTheme(currentEvent.value?.style);
+            return theme === "solemn" ? "theme-solemn" : "theme-festive";
+          });
+
+          const filteredGifts = computed(() => {
+            let result = [...gifts.value];
+
+            if (filters.search.trim()) {
+              const term = filters.search.trim().toLowerCase();
+              result = result.filter((gift) => (gift.name || "").toLowerCase().includes(term));
+            }
+
+            if (filters.payment !== "all") {
+              result = result.filter((gift) => gift.type === filters.payment);
+            }
+
+            switch (filters.sort) {
+              case "time-desc":
+                result.sort((a, b) => {
+                  const timeA = new Date(a.createdAt || 0).getTime();
+                  const timeB = new Date(b.createdAt || 0).getTime();
+                  return timeB - timeA || b.id - a.id;
+                });
+                break;
+              case "amount-asc":
+                result.sort((a, b) => a.amount - b.amount);
+                break;
+              case "amount-desc":
+                result.sort((a, b) => b.amount - a.amount);
+                break;
+              default:
+                result.sort((a, b) => a.id - b.id);
+            }
+
+            return result;
+          });
+
+          const virtualSlides = computed(() => {
+            const source = filteredGifts.value;
+            const minSlides = settingsForm.value.displayCount || 12;
+
+            const dataSlides = source.map((gift, index) => ({
+              id: `gift-${gift.id}`,
+              type: "data",
+              data: gift,
+              index,
+            }));
+
+            if (dataSlides.length < minSlides) {
+              const placeholderCount = minSlides - dataSlides.length;
+              for (let i = 0; i < placeholderCount; i++) {
+                dataSlides.push({
+                  id: `placeholder-${i}`,
+                  type: "placeholder",
+                  data: null,
+                  index: dataSlides.length + i,
+                });
+              }
+            }
+
+            return dataSlides;
+          });
+
+          const stats = computed(() => {
+            const totalAmount = gifts.value.reduce((sum, g) => sum + Number(g.amount || 0), 0);
+            return {
+              totalAmount,
+              totalPeople: gifts.value.length,
+            };
+          });
+
+          const paymentStats = computed(() => {
+            return gifts.value.reduce((acc, gift) => {
+              const type = gift.type || "其他";
+              acc[type] = (acc[type] || 0) + Number(gift.amount || 0);
+              return acc;
+            }, {});
+          });
+
+          const statsFilteredGifts = computed(() => {
+            let result = [...gifts.value];
+
+            if (statsFilters.keyword.trim()) {
+              const keyword = statsFilters.keyword.trim().toLowerCase();
+              result = result.filter((gift) => {
+                const name = (gift.name || "").toLowerCase();
+                const remark = (gift.remark || "").toLowerCase();
+                return name.includes(keyword) || remark.includes(keyword);
+              });
+            }
+
+            if (statsFilters.payment !== "all") {
+              result = result.filter((gift) => gift.type === statsFilters.payment);
+            }
+
+            return result;
+          });
+
+          const statsFilteredSummary = computed(() => {
+            const totalAmount = statsFilteredGifts.value.reduce((sum, gift) => sum + Number(gift.amount || 0), 0);
+            return {
+              totalAmount,
+              totalPeople: statsFilteredGifts.value.length,
+            };
+          });
+
+          const mainStyle = computed(() => {
+            const fonts = settingsForm.value;
+            const labelColor = fonts.fontLabel.color || null;
+
+            return {
+              "--gift-name-font": fonts.fontName.family,
+              "--gift-name-size": `${fonts.fontName.size}px`,
+              "--gift-name-color": fonts.fontName.color,
+              "--gift-label-font": fonts.fontLabel.family,
+              "--gift-label-size": `${fonts.fontLabel.size}px`,
+              "--gift-label-color": labelColor,
+              "--gift-amount-font": fonts.fontAmount.family,
+              "--gift-amount-size": `${fonts.fontAmount.size}px`,
+              "--gift-amount-color": fonts.fontAmount.color,
+              "--visible-columns": fonts.displayCount || 12,
+            };
+          });
+
+          // ==================== 方法 ====================
+          const loadEvents = async () => {
+            const list = await dbService.getAllEvents();
+            events.value = list.map((evt) => ({
+              ...evt,
+              style: Utils.normalizeTheme(evt.style),
+            }));
+
+            if (events.value.length > 0 && !selectedEventId.value) {
+              selectedEventId.value = events.value[events.value.length - 1].id;
+            }
+          };
+
+          const loadSettings = async (eventId) => {
+            const currentTheme = Utils.normalizeTheme(currentEvent.value?.style);
+            const defaults = Utils.createDefaultSettings(currentTheme);
+
+            try {
+              const saved = await dbService.getSettings(eventId);
+              const bgUrl = await cacheService.getBackgroundImage();
+
+              if (saved) {
+                // 修复1: 确保所有字段都正确加载,如果某个字段缺失则使用默认值
+                settingsForm.value = {
+                  background: bgUrl,
+                  displayCount: saved.displayCount || defaults.displayCount,
+                  fontName: Utils.normalizeFontConfig(saved.fontName, defaults.fontName),
+                  fontLabel: Utils.normalizeFontConfig(saved.fontLabel, defaults.fontLabel),
+                  fontAmount: Utils.normalizeFontConfig(saved.fontAmount, defaults.fontAmount),
+                };
+              } else {
+                // 如果没有保存的设置,使用当前主题的默认值
+                settingsForm.value = { ...defaults, background: bgUrl };
+              }
+            } catch (error) {
+              console.warn("加载礼簿设置失败,已使用默认值:", error);
+              const bgUrl = await cacheService.getBackgroundImage();
+              settingsForm.value = { ...defaults, background: bgUrl };
+            }
+          };
+
+          const loadGifts = async (eventId) => {
+            if (!eventId) {
+              gifts.value = [];
+              return;
+            }
+
+            const collection = await dbService.getGiftsByEventId(eventId);
+            gifts.value = collection.map((gift) => ({
+              ...gift,
+              amount: Number(gift.amount || 0),
+              remark: gift.remark || "",
+              type: gift.type || "其他",
+              createdAt: gift.createdAt || gift.updatedAt || new Date().toISOString(),
+              updatedAt: gift.updatedAt || gift.createdAt || new Date().toISOString(),
+            }));
+
+            // 加载设置
+            await loadSettings(eventId);
+
+            // 修复2: 确保Swiper在数据加载后初始化
+            pendingSwiperFocusLatest = true;
+            await nextTick();
+            await initSwiper();
+          };
+
+          const logout = async () => {
+            currentEvent.value = null;
+            currentPasswordHash.value = null;
+            gifts.value = [];
+            giftDetail.value = null;
+            settingsForm.value = Utils.createDefaultSettings();
+            statsFilters.keyword = "";
+            statsFilters.payment = "all";
+            filters.search = "";
+            filters.payment = "all";
+            filters.sort = "default";
+
+            await dbService.deleteSession("currentPasswordHash");
+            await dbService.deleteSession("lastEventId");
+
+            // 销毁Swiper实例
+            destroySwiper();
+          };
+
+          const requestPassword = (reason) => {
+            passwordContext.value = { reason, resolve: null, reject: null };
+            passwordInput.value = "";
+            passwordError.value = "";
+            modals.password?.show();
+
+            return new Promise((resolve, reject) => {
+              passwordContext.value.resolve = resolve;
+              passwordContext.value.reject = reject;
+            });
+          };
+
+          const submitPassword = async () => {
+            try {
+              const hash = await Utils.hashPassword(passwordInput.value);
+
+              if (hash === currentPasswordHash.value) {
+                passwordError.value = "";
+                modals.password?.hide();
+                passwordContext.value.resolve?.(passwordInput.value);
+                passwordContext.value = {};
+              } else {
+                passwordError.value = "密码错误";
+              }
+            } catch (error) {
+              console.error("密码验证失败:", error);
+              passwordError.value = "验证失败,请重试";
+            }
+          };
+
+          const cancelPassword = () => {
+            modals.password?.hide();
+            passwordContext.value.reject?.("用户取消");
+            passwordContext.value = {};
+          };
+
+          const handleUnlockEvent = async () => {
+            if (!selectedEventId.value) return;
+
+            const event = events.value.find((e) => e.id === selectedEventId.value);
+            if (!event) return;
+
+            currentPasswordHash.value = event.passwordHash;
+
+            try {
+              await requestPassword(`请输入事项 "${event.name}" 的管理密码`);
+
+              const normalizedEvent = { ...event, style: Utils.normalizeTheme(event.style) };
+              currentEvent.value = normalizedEvent;
+              await loadGifts(normalizedEvent.id);
+
+              await dbService.setSession("lastEventId", normalizedEvent.id);
+              await dbService.setSession("currentPasswordHash", currentPasswordHash.value);
+            } catch (error) {
+              console.warn("解锁取消:", error);
+              currentPasswordHash.value = null;
+            }
+          };
+
+          const handleNewEvent = () => {
+            eventForm.value = {
+              id: null,
+              name: "",
+              password: "",
+              style: "festive",
+            };
+            modals.event?.show();
+          };
+
+          const handleEditEvent = async () => {
+            if (!currentEvent.value) return;
+
+            try {
+              await requestPassword(`请输入事项 "${currentEvent.value.name}" 的管理密码以编辑`);
+
+              eventForm.value = {
+                ...currentEvent.value,
+                password: "",
+                style: Utils.normalizeTheme(currentEvent.value.style),
+              };
+              modals.event?.show();
+            } catch (error) {
+              console.warn("编辑取消:", error);
+            }
+          };
+
+          const saveEvent = async () => {
+            try {
+              const formData = eventForm.value;
+
+              if (!formData.name.trim()) {
+                alert("事项名称不能为空");
+                return;
+              }
+
+              if (formData.id) {
+                const event = await dbService.getEvent(formData.id);
+                const oldTheme = Utils.normalizeTheme(event.style);
+                const newTheme = Utils.normalizeTheme(formData.style || event.style);
+
+                event.name = formData.name.trim();
+                event.style = newTheme;
+
+                if (formData.password) {
+                  event.passwordHash = await Utils.hashPassword(formData.password);
+                  currentPasswordHash.value = event.passwordHash;
+                  await dbService.setSession("currentPasswordHash", event.passwordHash);
+                }
+
+                await dbService.updateEvent(event);
+                currentEvent.value = { ...event };
+
+                if (newTheme !== oldTheme) {
+                  const newDefaultSettings = Utils.createDefaultSettings(newTheme);
+
+                  await dbService.saveSettings(currentEvent.value.id, {
+                    displayCount: newDefaultSettings.displayCount,
+                    fontName: newDefaultSettings.fontName,
+                    fontLabel: newDefaultSettings.fontLabel,
+                    fontAmount: newDefaultSettings.fontAmount,
+                  });
+
+                  await cacheService.clearBackgroundImage();
+                  const bgUrl = await cacheService.getBackgroundImage();
+
+                  settingsForm.value = {
+                    ...newDefaultSettings,
+                    background: bgUrl,
+                  };
+
+                  // 重新初始化Swiper以应用新样式
+                  await nextTick();
+                  await initSwiper();
+                }
+              } else {
+                if (!formData.password) {
+                  alert("请设置管理密码");
+                  return;
+                }
+
+                const newEvent = {
+                  name: formData.name.trim(),
+                  passwordHash: await Utils.hashPassword(formData.password),
+                  style: Utils.normalizeTheme(formData.style),
+                };
+
+                const newId = await dbService.addEvent(newEvent);
+
+                currentEvent.value = { ...newEvent, id: newId };
+                currentPasswordHash.value = newEvent.passwordHash;
+                await dbService.setSession("currentPasswordHash", currentPasswordHash.value);
+                await dbService.setSession("lastEventId", newId);
+                await loadGifts(newId);
+              }
+
+              await loadEvents();
+              modals.event?.hide();
+            } catch (error) {
+              console.error("保存事项失败:", error);
+              alert("保存失败,请重试");
+            }
+          };
+
+          const handleDeleteEvent = async () => {
+            if (!currentEvent.value) return;
+
+            try {
+              await requestPassword(`确认删除? 这将永久删除 "${currentEvent.value.name}" 及其所有礼金记录!`);
+
+              await dbService.deleteGiftsByEventId(currentEvent.value.id);
+              await dbService.deleteEvent(currentEvent.value.id);
+              await dbService.deleteSettings(currentEvent.value.id);
+
+              await logout();
+              await loadEvents();
+            } catch (error) {
+              console.warn("删除操作取消:", error);
+            }
+          };
+
+          const handleAddGift = () => {
+            if (!currentEvent.value) return;
+
+            giftForm.value = {
+              id: null,
+              eventId: currentEvent.value.id,
+              name: "",
+              amount: null,
+              type: "现金",
+              remark: "",
+              createdAt: null,
+              updatedAt: null,
+            };
+            modals.gift?.show();
+          };
+
+          const handleEditGift = (gift, fromDetail = false) => {
+            if (!gift) return;
+
+            giftForm.value = {
+              ...gift,
+              eventId: gift.eventId || currentEvent.value?.id,
+              remark: gift.remark || "",
+            };
+
+            if (fromDetail) {
+              modals.giftDetail?.hide();
+            }
+            modals.gift?.show();
+          };
+
+          const handleViewGift = (gift) => {
+            giftDetail.value = { ...gift };
+            modals.giftDetail?.show();
+          };
+
+          const saveGift = async () => {
+            try {
+              const formData = giftForm.value;
+              const amount = Number(formData.amount);
+
+              if (!formData.name.trim()) {
+                alert("姓名不能为空");
+                return;
+              }
+
+              if (!Number.isFinite(amount) || amount <= 0) {
+                alert("请输入有效的金额");
+                return;
+              }
+
+              const now = new Date().toISOString();
+
+              if (formData.id) {
+                const updatedGift = {
+                  ...formData,
+                  eventId: currentEvent.value.id,
+                  name: formData.name.trim(),
+                  amount,
+                  type: formData.type,
+                  remark: formData.remark?.trim() || "",
+                  createdAt: formData.createdAt || now,
+                  updatedAt: now,
+                };
+
+                await dbService.updateGift(updatedGift);
+                await loadGifts(currentEvent.value.id);
+                highlightGift(formData.id);
+              } else {
+                const newGift = {
+                  eventId: currentEvent.value.id,
+                  name: formData.name.trim(),
+                  amount,
+                  type: formData.type,
+                  remark: formData.remark?.trim() || "",
+                  createdAt: now,
+                  updatedAt: now,
+                };
+
+                const newId = await dbService.addGift(newGift);
+                await loadGifts(currentEvent.value.id);
+                highlightGift(newId);
+              }
+
+              pendingSwiperFocusLatest = true;
+              modals.gift?.hide();
+            } catch (error) {
+              console.error("保存礼金失败:", error);
+              alert("保存失败,请重试");
+            }
+          };
+
+          const handleDeleteGift = async (giftId, closeDetail = false) => {
+            try {
+              await requestPassword("确认删除这条礼金记录吗?");
+
+              await dbService.deleteGift(giftId);
+              await loadGifts(currentEvent.value.id);
+
+              modals.gift?.hide();
+
+              if (closeDetail) {
+                modals.giftDetail?.hide();
+                giftDetail.value = null;
+              }
+            } catch (error) {
+              console.warn("删除操作取消:", error);
+            }
+          };
+
+          const highlightGift = (id) => {
+            if (!id) return;
+
+            lastAddedId.value = id;
+            clearTimeout(highlightTimer);
+            highlightTimer = setTimeout(() => {
+              lastAddedId.value = null;
+            }, 1200);
+          };
+
+          const destroySwiper = () => {
+            if (swiperInstance) {
+              swiperInstance.destroy(true, true);
+              swiperInstance = null;
+            }
+          };
+
+          const initSwiper = async () => {
+            await nextTick();
+
+            if (!virtualSlides.value.length || !swiperRef.value || typeof Swiper === "undefined") {
+              destroySwiper();
+              return;
+            }
+
+            const previousIndex = swiperInstance ? swiperInstance.activeIndex : 0;
+            const lastDataIndex = virtualSlides.value.findLastIndex((slide) => slide.type === "data");
+            const targetIndex = pendingSwiperFocusLatest && lastDataIndex >= 0 ? lastDataIndex : Math.min(previousIndex, virtualSlides.value.length - 1);
+            pendingSwiperFocusLatest = false;
+
+            destroySwiper();
+
+            const host = swiperRef.value.parentElement;
+            const nextBtn = host?.querySelector(".swiper-button-next");
+            const prevBtn = host?.querySelector(".swiper-button-prev");
+
+            const displayCount = settingsForm.value.displayCount || 12;
+
+            const swiperOptions = {
+              virtual: {
+                enabled: true,
+                addSlidesBefore: 2,
+                addSlidesAfter: 2,
+                renderSlide: (slide, index) => {
+                  const lableText = appBodyClass.value === "theme-solemn" ? "礼金" : "贺礼";
+                  if (slide.type === "placeholder") {
+                    return `
+                      <div class="swiper-slide" data-swiper-slide-index="${index}">
+                        <div class="gift gift--placeholder">
+                          <div class="gift-name vertical-text">&#8203;</div>
+                          <div class="gift-label vertical-text">${lableText}</div>
+                          <div class="gift-amount-chinese vertical-text">&#8203;</div>
+                          <div class="gift-amount-numeric">&#8203;</div>
+                        </div>
+                      </div>
+                    `;
+                  } else {
+                    const gift = slide.data;
+                    const isNew = gift.id === lastAddedId.value;
+                    const name = gift.name.length === 2 ? `${gift.name[0]}　${gift.name[1]}` : gift.name;
+                    return `
+                      <div class="swiper-slide" data-swiper-slide-index="${index}">
+                        <div class="gift ${isNew ? "gift--new" : ""}" data-gift-id="${gift.id}">
+                          <div class="gift-name vertical-text">${name}</div>
+                          <div class="gift-label vertical-text">${lableText}</div>
+                          <div class="gift-amount-chinese vertical-text">${Utils.amountToChinese(gift.amount)}</div>
+                          <div class="gift-amount-numeric">¥${Utils.formatPlainAmount(gift.amount)}</div>
+                        </div>
+                      </div>
+                    `;
+                  }
+                },
+              },
+              slidesPerView: "auto",
+              spaceBetween: 0,
+              speed: 500,
+              resistanceRatio: 0.65,
+              effect: "slide",
+              freeMode: {
+                enabled: true,
+                momentum: true,
+                momentumRatio: 0.25,
+                momentumBounce: false,
+              },
+              breakpoints: {
+                640: {
+                  slidesPerView: Math.min(displayCount, 6),
+                },
+                1024: {
+                  slidesPerView: Math.min(displayCount, 8),
+                },
+                1400: {
+                  slidesPerView: displayCount,
+                },
+              },
+            };
+
+            if (nextBtn && prevBtn) {
+              swiperOptions.navigation = {
+                nextEl: nextBtn,
+                prevEl: prevBtn,
+              };
+            }
+
+            swiperInstance = new Swiper(swiperRef.value, swiperOptions);
+
+            if (virtualSlides.value.length < displayCount + 1) {
+              swiperInstance.virtual.slides = virtualSlides.value;
+              swiperInstance.virtual.update(true);
+            } else {
+              const startIndex = virtualSlides.value.length - displayCount;
+              swiperInstance.virtual.removeAllSlides();
+              swiperInstance.virtual.slides = virtualSlides.value.slice(startIndex);
+
+              swiperInstance.virtual.update(true);
+              swiperInstance.virtual.prependSlide([...virtualSlides.value.slice(0, startIndex)].reverse());
+              setTimeout(() => {
+                console.log();
+                swiperInstance.slideTo(targetIndex, 0);
+              }, 150);
+            }
+
+            swiperRef.value.addEventListener("click", handleSwiperClick);
+          };
+
+          const handleSwiperClick = (e) => {
+            const giftEntry = e.target.closest(".gift");
+            if (!giftEntry) return;
+            if (giftEntry.classList.contains("gift--placeholder")) {
+              handleAddGift();
+            } else {
+              const giftId = parseInt(giftEntry.dataset.giftId);
+              if (!giftId) return;
+              const gift = gifts.value.find((g) => g.id === giftId);
+              if (gift) {
+                handleViewGift(gift);
+              }
+            }
+          };
+
+          const updatePageSize = () => {
+            if (swiperInstance) {
+              swiperInstance.update();
+            }
+          };
+
+          const requestFullscreen = async () => {
+            const target = document.documentElement;
+            if (target.requestFullscreen) {
+              await target.requestFullscreen();
+            } else if (target.webkitRequestFullscreen) {
+              target.webkitRequestFullscreen();
+            }
+          };
+
+          const exitFullscreen = async () => {
+            if (document.exitFullscreen) {
+              await document.exitFullscreen();
+            } else if (document.webkitExitFullscreen) {
+              document.webkitExitFullscreen();
+            }
+          };
+
+          const toggleFullscreen = async () => {
+            try {
+              if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+                await requestFullscreen();
+              } else {
+                await exitFullscreen();
+              }
+            } catch (error) {
+              console.warn("无法切换全屏:", error);
+            }
+          };
+
+          const handleFullscreenChange = () => {
+            isFullscreen.value = !!(document.fullscreenElement || document.webkitFullscreenElement);
+          };
+
+          const saveSettings = async () => {
+            if (!currentEvent.value) return;
+
+            try {
+              const currentTheme = Utils.normalizeTheme(currentEvent.value.style);
+              const defaults = Utils.createDefaultSettings(currentTheme);
+
+              const normalizedSettings = {
+                background: settingsForm.value.background,
+                displayCount: Math.max(1, Math.min(24, Number(settingsForm.value.displayCount) || 12)),
+                fontName: Utils.normalizeFontConfig(settingsForm.value.fontName, defaults.fontName),
+                fontLabel: Utils.normalizeFontConfig(settingsForm.value.fontLabel, defaults.fontLabel),
+                fontAmount: Utils.normalizeFontConfig(settingsForm.value.fontAmount, defaults.fontAmount),
+              };
+
+              settingsForm.value = normalizedSettings;
+
+              await dbService.saveSettings(currentEvent.value.id, {
+                displayCount: normalizedSettings.displayCount,
+                fontName: normalizedSettings.fontName,
+                fontLabel: normalizedSettings.fontLabel,
+                fontAmount: normalizedSettings.fontAmount,
+              });
+
+              await nextTick();
+              await initSwiper();
+              modals.settings?.hide();
+            } catch (error) {
+              console.error("保存设置失败:", error);
+              alert("保存设置失败,请重试");
+            }
+          };
+
+          const handleShowSettings = async () => {
+            if (!currentEvent.value) return;
+            await loadSettings(currentEvent.value.id);
+            modals.settings?.show();
+          };
+
+          const handleBgUpload = async (e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = async (event) => {
+              const dataUrl = event.target.result;
+              const cachedUrl = await cacheService.setBackgroundImage(dataUrl);
+              if (cachedUrl) {
+                settingsForm.value.background = cachedUrl;
+              }
+            };
+            reader.readAsDataURL(file);
+          };
+
+          const clearBgImage = async () => {
+            await cacheService.clearBackgroundImage();
+            const bgUrl = await cacheService.getBackgroundImage();
+            settingsForm.value.background = bgUrl;
+
+            const input = document.getElementById("bgUpload");
+            if (input) input.value = "";
+          };
+
+          const loadLocalFonts = async () => {
+            try {
+              if ("queryLocalFonts" in window) {
+                const fonts = await window.queryLocalFonts();
+                const families = [...new Set(fonts.map((f) => f.family))].sort();
+                localFonts.value = families;
+              } else {
+                alert("您的浏览器不支持 Font Access API。将显示默认字体列表。");
+              }
+            } catch (error) {
+              console.warn("Font Access API is not supported or was denied:", error);
+              alert("字体访问被拒绝或出错。将显示默认字体列表。");
+            }
+          };
+
+          const resetStatsFilters = () => {
+            statsFilters.keyword = "";
+            statsFilters.payment = "all";
+          };
+
+          const handleShowStats = () => {
+            resetStatsFilters();
+            modals.stats?.show();
+          };
+
+          const handleExportExcel = () => {
+            if (!gifts.value.length) {
+              alert("暂无数据可导出");
+              return;
+            }
+
+            const dataToExport = gifts.value.map((g, index) => ({
+              序号: index + 1,
+              姓名: g.name,
+              "金额(元)": Number(g.amount || 0),
+              大写金额: Utils.amountToChinese(g.amount),
+              收款方式: g.type,
+              备注: g.remark || "",
+              录入时间: Utils.formatDateTime(g.createdAt),
+            }));
+
+            dataToExport.push({});
+            dataToExport.push({
+              姓名: "总计",
+              "金额(元)": stats.value.totalAmount,
+              收款方式: `总人数: ${stats.value.totalPeople}`,
+            });
+
+            const ws = XLSX.utils.json_to_sheet(dataToExport);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "礼金记录");
+            XLSX.writeFile(wb, `${currentEvent.value.name}_礼金导出.xlsx`);
+          };
+
+          const handleExportPDF = async () => {
+            if (!gifts.value.length) {
+              alert("暂无数据可导出");
+              return;
+            }
+
+            const fonts = settingsForm.value;
+            const pdfOptions = {
+              itemsPerPage: settingsForm.value.displayCount || 12,
+              page: {
+                backgroundImage: fonts.background || "none",
+              },
+              name: {
+                fontFamily: fonts.fontName.family || null,
+                color: fonts.fontName.color || null,
+                fontSize: parseInt(fonts.fontName.size) || 25,
+              },
+              label: {
+                fontFamily: fonts.fontLabel.family || null,
+                color: fonts.fontLabel.color || null,
+                fontSize: parseInt(fonts.fontLabel.size) || 30,
+                text: appBodyClass.value === "theme-solemn" ? "礼金" : "贺礼",
+              },
+              amount: {
+                capitalFontFamily: fonts.fontAmount.family || null,
+                capitalColor: fonts.fontAmount.color || null,
+                capitalFontSize: parseInt(fonts.fontAmount.size) || 25,
+              },
+            };
+
+            const pdfGenerator = GiftListPDF.getInstance();
+
+            const data = gifts.value.map((g) => ({
+              name: g.name.length === 2 ? `${g.name[0]}　${g.name[1]}` : g.name,
+              amount: Number(g.amount || 0),
+              chineseAmountText: Utils.amountToChinese(g.amount),
+            }));
+
+            const pdfUrl = await pdfGenerator.configure(pdfOptions).setData(data).preview();
+            const link = document.createElement("a");
+            link.href = pdfUrl;
+            const fileName = `${currentEvent.value.name}_礼金数据.pdf`;
+            link.download = fileName;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(pdfUrl);
+          };
+
+          const initModals = () => {
+            const modalConfigs = [
+              { selector: "#eventModal", key: "event" },
+              { selector: "#giftModal", key: "gift" },
+              { selector: "#giftDetailModal", key: "giftDetail", onHide: () => (giftDetail.value = null) },
+              {
+                selector: "#passwordModal",
+                key: "password",
+                onHide: () => {
+                  passwordInput.value = "";
+                  passwordError.value = "";
+                },
+              },
+              { selector: "#settingsModal", key: "settings" },
+              { selector: "#statsModal", key: "stats" },
+            ];
+
+            modalConfigs.forEach((config) => {
+              const element = document.querySelector(config.selector);
+              if (element) {
+                modals[config.key] = new bootstrap.Modal(element);
+
+                if (config.onHide) {
+                  element.addEventListener("hidden.bs.modal", config.onHide);
+                }
+              }
+            });
+          };
+
+          const attemptAutoReconnect = async () => {
+            try {
+              const lastEventSession = await dbService.getSession("lastEventId");
+              const lastHashSession = await dbService.getSession("currentPasswordHash");
+
+              if (lastEventSession?.value && lastHashSession?.value) {
+                const event = events.value.find((e) => e.id === lastEventSession.value);
+                if (event && event.passwordHash === lastHashSession.value) {
+                  currentEvent.value = event;
+                  currentPasswordHash.value = lastHashSession.value;
+                  await loadGifts(event.id);
+                }
+              }
+            } catch (error) {
+              console.warn("自动重连失败:", error);
+            }
+          };
+
+          // ==================== 监听器 ====================
+          watch(virtualSlides, async () => {
+            if (!swiperInstance) {
+              await initSwiper();
+              return;
+            }
+
+            swiperInstance.virtual.removeAllSlides();
+            swiperInstance.virtual.slides = virtualSlides.value;
+            swiperInstance.virtual.update(true);
+            swiperInstance.updateSlides();
+            swiperInstance.updateProgress();
+
+            // 滚动到最新礼金
+            if (pendingSwiperFocusLatest) {
+              swiperInstance.slideTo(virtualSlides.value.length - 1, 0);
+            }
+          });
+
+          watch(lastAddedId, () => {
+            if (swiperInstance) {
+              swiperInstance.virtual.update(true);
+            }
+          });
+
+          watch(
+            () => settingsForm.value.displayCount,
+            async () => {
+              if (currentEvent.value && swiperInstance) {
+                await initSwiper();
+              }
+            }
+          );
+
+          watch(
+            () => settingsForm.value,
+            () => {
+              if (swiperInstance) {
+                swiperInstance.virtual.update(true);
+                swiperInstance.updateSlides();
+              }
+            },
+            { deep: true }
+          );
+
+          // ==================== 生命周期 ====================
+          onMounted(async () => {
+            initModals();
+
+            await dbService.init();
+            await cacheService.init();
+            await loadEvents();
+
+            await attemptAutoReconnect();
+
+            isLoading.value = false;
+
+            updatePageSize();
+
+            document.addEventListener("fullscreenchange", handleFullscreenChange);
+            document.addEventListener("webkitfullscreenchange", handleFullscreenChange);
+            window.addEventListener("resize", updatePageSize);
+            window.addEventListener("orientationchange", updatePageSize);
+          });
+
+          onBeforeUnmount(() => {
+            if (swiperRef.value) {
+              swiperRef.value.removeEventListener("click", handleSwiperClick);
+            }
+            destroySwiper();
+            document.removeEventListener("fullscreenchange", handleFullscreenChange);
+            document.removeEventListener("webkitfullscreenchange", handleFullscreenChange);
+            window.removeEventListener("resize", updatePageSize);
+            window.removeEventListener("orientationchange", updatePageSize);
+            clearTimeout(highlightTimer);
+          });
+
+          // ==================== 返回 ====================
+          return {
+            isLoading,
+            isFullscreen,
+            events,
+            selectedEventId,
+            currentEvent,
+            gifts,
+            showEventSwitcher,
+            swiperRef,
+            lastAddedId,
+
+            eventForm,
+            giftForm,
+            giftDetail,
+            settingsForm,
+            localFonts,
+
+            searchTerm: computed({
+              get: () => filters.search,
+              set: (val) => (filters.search = val),
+            }),
+            paymentFilter: computed({
+              get: () => filters.payment,
+              set: (val) => (filters.payment = val),
+            }),
+            sortOrder: computed({
+              get: () => filters.sort,
+              set: (val) => (filters.sort = val),
+            }),
+            statsFilters,
+
+            passwordInput,
+            passwordContext,
+            passwordError,
+
+            appBodyClass,
+            filteredGifts,
+            virtualSlides,
+            stats,
+            paymentStats,
+            statsFilteredGifts,
+            statsFilteredSummary,
+            mainStyle,
+
+            handleUnlockEvent,
+            logout,
+            handleNewEvent,
+            handleEditEvent,
+            handleDeleteEvent,
+            saveEvent,
+
+            handleAddGift,
+            handleEditGift,
+            handleViewGift,
+            handleDeleteGift,
+            saveGift,
+
+            toggleFullscreen,
+
+            handleShowSettings,
+            saveSettings,
+            handleBgUpload,
+            clearBgImage,
+            loadLocalFonts,
+
+            handleShowStats,
+
+            handleExportExcel,
+            handleExportPDF,
+
+            submitPassword,
+            cancelPassword,
+
+            formatCurrency: Utils.formatCurrency,
+            amountToChinese: Utils.amountToChinese,
+            formatDateTime: Utils.formatDateTime,
+            formatPlainAmount: Utils.formatPlainAmount,
+            fontOptionStyle: Utils.fontOptionStyle,
+          };
+        },
+      });
+      app.directive("draggable", draggableDirective);
+      app.mount("#app");
+    </script>
+    <script>
+      window.addEventListener(
+        "contextmenu",
+        function (e) {
+          e.preventDefault();
+        },
+        true
+      );
+
+      window.addEventListener("keydown", function (e) {
+        if (e.keyCode === 123) {
+          // F12 key
+          e.preventDefault();
+        }
+        if (e.ctrlKey && e.shiftKey && e.keyCode === 73) {
+          // Ctrl+Shift+I
+          e.preventDefault();
+        }
+      });
+    </script>
+  </body>
+</html>

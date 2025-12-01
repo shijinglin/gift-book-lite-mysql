@@ -1,0 +1,149 @@
+.page {
+  min-height: 100vh;
+  padding: 24rpx;
+  box-sizing: border-box;
+  background-color: var(--theme-bg, #f8f9fa);
+}
+
+.header-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+
+.header-left {
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+}
+
+.header-actions {
+  display: flex;
+  gap: 12rpx;
+  flex-wrap: wrap;
+}
+
+.event-title {
+  font-size: 36rpx;
+  font-weight: 600;
+  color: var(--theme-accent, #c0392b);
+}
+
+.event-meta {
+  font-size: 24rpx;
+  color: #6b7280;
+}
+
+.stats-summary {
+  display: flex;
+  gap: 32rpx;
+  justify-content: flex-start;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+}
+
+.stat-label {
+  font-size: 24rpx;
+  color: #6b7280;
+}
+
+.stat-value {
+  font-size: 32rpx;
+  font-weight: bold;
+  color: var(--theme-accent, #c0392b);
+}
+
+.filters-card {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200rpx, 1fr));
+  gap: 16rpx;
+}
+
+.giftbook-card {
+  min-height: 400rpx;
+}
+
+.gift-name {
+  font-size: 32rpx;
+  font-weight: 600;
+  color: #111827;
+}
+
+.gift-amount {
+  font-size: 34rpx;
+  font-weight: bold;
+  color: var(--theme-color, #c0392b);
+  margin-top: 8rpx;
+}
+
+.gift-type {
+  margin-top: 16rpx;
+}
+
+.gift-date {
+  margin-top: 8rpx;
+  font-size: 22rpx;
+  color: #9ca3af;
+}
+
+.modal-large {
+  max-height: 85vh;
+  overflow: hidden;
+}
+
+.event-list {
+  max-height: 50vh;
+  margin-top: 16rpx;
+}
+
+.event-item {
+  padding: 16rpx 0;
+  border-bottom: 1px solid #f3f4f6;
+  display: flex;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+
+.event-name {
+  font-size: 30rpx;
+  font-weight: 600;
+}
+
+.event-desc {
+  font-size: 24rpx;
+  color: #9ca3af;
+}
+
+.event-action-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+}
+
+.bg-preview {
+  width: 100%;
+  height: 220rpx;
+  border-radius: 16rpx;
+  overflow: hidden;
+  border: 1px solid #e5e7eb;
+  margin-bottom: 16rpx;
+}
+
+.bg-preview image {
+  width: 100%;
+  height: 100%;
+}
+
+.stat-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 12rpx 0;
+  border-bottom: 1px solid #f3f4f6;
+  font-size: 26rpx;
+}

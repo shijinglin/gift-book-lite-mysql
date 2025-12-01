@@ -1,0 +1,272 @@
+<view class="page {{themeClass}}" style="{{backgroundStyle}}">
+  <view class="section-card header-card">
+    <view class="header-left">
+      <view class="event-title">{{ currentEvent ? currentEvent.name : '暂无事项' }}</view>
+      <view class="event-meta">
+        {{ currentEvent ? '已记录 ' + stats.totalPeople + ' 人' : '请先创建事项' }}
+      </view>
+    </view>
+    <view class="header-actions">
+      <button class="btn btn-secondary" bindtap="toggleEventPanel">事项</button>
+      <button class="btn btn-ghost" bindtap="handleShowStats">统计</button>
+      <button class="btn btn-ghost" bindtap="handleShowSettings">设置</button>
+      <button class="btn btn-primary" bindtap="handleAddGiftTap">记录礼金</button>
+    </view>
+  </view>
+
+  <view class="section-card stats-summary">
+    <view class="stat">
+      <text class="stat-label">总人数</text>
+      <text class="stat-value">{{ stats.totalPeople }}</text>
+    </view>
+    <view class="stat">
+      <text class="stat-label">总金额</text>
+      <text class="stat-value">{{ stats.totalAmountText }}</text>
+    </view>
+  </view>
+
+  <view class="section-card filters-card">
+    <input class="input" placeholder="按姓名或备注搜索" value="{{filters.search}}" bindinput="handleSearchInput" />
+    <picker mode="selector" range="{{paymentOptions}}" range-key="label" value="{{paymentIndex}}" bindchange="handlePaymentChange">
+      <view class="picker">{{paymentOptions[paymentIndex].label}}</view>
+    </picker>
+    <picker mode="selector" range="{{sortOptions}}" range-key="label" value="{{sortIndex}}" bindchange="handleSortChange">
+      <view class="picker">{{sortOptions[sortIndex].label}}</view>
+    </picker>
+  </view>
+
+  <view class="section-card giftbook-card">
+    <view wx:if="{{filteredGifts.length}}" class="gift-grid">
+      <view
+        wx:for="{{filteredGifts}}"
+        wx:key="id"
+        class="gift-card {{item.id === highlightGiftId ? 'highlight' : ''}}"
+        data-id="{{item.id}}"
+        bindtap="handleGiftDetailTap"
+      >
+        <view>
+          <view class="gift-name">{{item.name}}</view>
+          <view class="gift-amount">{{item.amountText}}</view>
+        </view>
+        <view>
+          <view class="gift-type tag tag-primary">{{item.type}}</view>
+          <view class="gift-date">{{item.createdText}}</view>
+        </view>
+      </view>
+    </view>
+    <view wx:else class="empty-state">
+      暂无礼金记录，点击「记录礼金」开始录入
+    </view>
+  </view>
+</view>
+
+<!-- 事项侧栏 -->
+<view wx:if="{{ui.showEventPanel}}" class="modal-mask">
+  <view class="modal modal-large">
+    <view class="modal-title">事项管理</view>
+    <scroll-view class="event-list" scroll-y="true">
+      <block wx:for="{{events}}" wx:key="id">
+        <view class="event-item">
+          <view>
+            <view class="event-name">{{item.name}}</view>
+            <view class="event-desc">
+              {{ item.style === 'solemn' ? '肃穆主题' : '喜庆主题' }} · {{ item.passwordHash ? '已加锁' : '未加锁' }}
+            </view>
+          </view>
+          <view class="event-action-group">
+            <button class="btn btn-ghost" size="mini" data-id="{{item.id}}" bindtap="handleSelectEvent">切换</button>
+            <button class="btn btn-ghost" size="mini" data-id="{{item.id}}" bindtap="handleEditEventTap">编辑</button>
+            <button class="btn btn-ghost" size="mini" data-id="{{item.id}}" bindtap="handleDeleteEventTap">删除</button>
+            <button
+              wx:if="{{item.passwordHash && !unlockedEvents[item.id]}}"
+              class="btn btn-secondary"
+              size="mini"
+              data-id="{{item.id}}"
+              bindtap="handleSelectEvent"
+            >
+              解锁
+            </button>
+          </view>
+        </view>
+      </block>
+      <view wx:if="{{!events.length}}" class="empty-state">暂无事项，请点击下方按钮创建</view>
+    </scroll-view>
+    <view class="modal-actions">
+      <button class="btn btn-secondary" bindtap="handleAddEventTap">新建事项</button>
+      <button class="btn btn-primary" bindtap="handleEventPanelClose">关闭</button>
+    </view>
+  </view>
+</view>
+
+<!-- 事项表单 -->
+<view wx:if="{{ui.showEventForm}}" class="modal-mask">
+  <view class="modal">
+    <view class="modal-title">{{ eventForm.id ? '编辑事项' : '新建事项' }}</view>
+    <view class="form-group">
+      <text class="form-label">事项名称</text>
+      <input class="input" value="{{eventForm.name}}" data-field="name" bindinput="handleEventFormInput" placeholder="如：婚礼、满月" />
+    </view>
+    <view class="form-group">
+      <text class="form-label">管理密码</text>
+      <input
+        password="true"
+        class="input"
+        value="{{eventForm.password}}"
+        data-field="password"
+        bindinput="handleEventFormInput"
+        placeholder="{{eventForm.id ? '留空表示不修改' : '请输入管理密码'}}"
+      />
+    </view>
+    <view class="form-group">
+      <text class="form-label">界面风格</text>
+      <radio-group class="radio-group" bindchange="handleEventStyleChange">
+        <label class="radio-option">
+          <radio value="festive" checked="{{eventForm.style === 'festive'}}" /> 喜庆红
+        </label>
+        <label class="radio-option">
+          <radio value="solemn" checked="{{eventForm.style === 'solemn'}}" /> 肃穆灰
+        </label>
+      </radio-group>
+    </view>
+    <view class="modal-actions">
+      <button class="btn btn-secondary" bindtap="handleEventFormClose">取消</button>
+      <button class="btn btn-primary" bindtap="saveEvent">保存</button>
+    </view>
+  </view>
+</view>
+
+<!-- 礼金表单 -->
+<view wx:if="{{ui.showGiftForm}}" class="modal-mask">
+  <view class="modal">
+    <view class="modal-title">{{ giftForm.id ? '编辑礼金' : '添加礼金' }}</view>
+    <view class="form-group">
+      <text class="form-label">姓名</text>
+      <input class="input" value="{{giftForm.name}}" data-field="name" bindinput="handleGiftFieldInput" placeholder="来宾姓名" />
+    </view>
+    <view class="form-group">
+      <text class="form-label">金额（元）</text>
+      <input class="input" type="digit" value="{{giftForm.amount}}" data-field="amount" bindinput="handleGiftFieldInput" placeholder="请输入金额" />
+    </view>
+    <view class="form-group">
+      <text class="form-label">收款方式</text>
+      <radio-group class="radio-group" bindchange="handleGiftTypeChange">
+        <label class="radio-option" wx:for="{{paymentTypes}}" wx:key="value">
+          <radio value="{{item}}" checked="{{giftForm.type === item}}" /> {{item}}
+        </label>
+      </radio-group>
+    </view>
+    <view class="form-group">
+      <text class="form-label">备注</text>
+      <textarea class="textarea" value="{{giftForm.remark}}" data-field="remark" bindinput="handleGiftFieldInput" placeholder="可填随礼人身份或附言" />
+    </view>
+    <view class="modal-actions">
+      <button class="btn btn-secondary" bindtap="handleGiftFormClose">取消</button>
+      <button class="btn btn-primary" bindtap="saveGift">保存</button>
+    </view>
+  </view>
+</view>
+
+<!-- 礼金详情 -->
+<view wx:if="{{ui.showGiftDetail}}" class="modal-mask">
+  <view class="modal">
+    <view class="modal-title">礼金详情</view>
+    <view class="form-group">
+      <text class="form-label">姓名</text>
+      <view>{{giftDetail.name}}</view>
+    </view>
+    <view class="form-group">
+      <text class="form-label">金额</text>
+      <view>{{giftDetail.amountText}}（{{giftDetail.chineseAmount}}）</view>
+    </view>
+    <view class="form-group">
+      <text class="form-label">收款方式</text>
+      <view>{{giftDetail.type}}</view>
+    </view>
+    <view class="form-group">
+      <text class="form-label">备注</text>
+      <view>{{giftDetail.remark ? giftDetail.remark : '—'}}</view>
+    </view>
+    <view class="form-group">
+      <text class="form-label">录入时间</text>
+      <view>{{giftDetail.createdText}}</view>
+    </view>
+    <view class="modal-actions">
+      <button class="btn btn-secondary" bindtap="handleGiftDetailClose">关闭</button>
+      <button class="btn btn-ghost" bindtap="handleEditGiftFromDetail">编辑</button>
+      <button class="btn btn-primary" bindtap="handleDeleteGiftFromDetail">删除</button>
+    </view>
+  </view>
+</view>
+
+<!-- 统计 -->
+<view wx:if="{{ui.showStats}}" class="modal-mask">
+  <view class="modal modal-large">
+    <view class="modal-title">数据统计</view>
+    <view class="stat-grid">
+      <view class="stat-card">
+        <view class="stat-label">总人数</view>
+        <view class="stat-value">{{stats.totalPeople}}</view>
+      </view>
+      <view class="stat-card">
+        <view class="stat-label">总金额</view>
+        <view class="stat-value">{{stats.totalAmountText}}</view>
+      </view>
+    </view>
+    <view class="form-group">
+      <text class="form-label">按收款方式统计</text>
+      <view wx:for="{{paymentStats}}" wx:key="type" class="stat-row">
+        <text>{{item.type}}</text>
+        <text>{{item.totalText}}</text>
+      </view>
+    </view>
+    <view class="modal-actions">
+      <button class="btn btn-ghost" bindtap="handleExportExcel">导出 Excel</button>
+      <button class="btn btn-ghost" bindtap="handleExportPDF">导出 PDF</button>
+      <button class="btn btn-primary" bindtap="handleCloseStats">关闭</button>
+    </view>
+  </view>
+</view>
+
+<!-- 设置 -->
+<view wx:if="{{ui.showSettings}}" class="modal-mask">
+  <view class="modal modal-large">
+    <view class="modal-title">显示设置</view>
+    <view class="form-group">
+      <text class="form-label">单屏展示卡片数量</text>
+      <input
+        class="input"
+        type="number"
+        value="{{settingsForm.displayCount}}"
+        bindinput="handleDisplayCountInput"
+        placeholder="6 - 24"
+      />
+    </view>
+    <view class="form-group">
+      <text class="form-label">背景图</text>
+      <view class="bg-preview" wx:if="{{settingsForm.background}}">
+        <image mode="aspectFill" src="{{settingsForm.background}}" />
+      </view>
+      <view class="modal-actions">
+        <button class="btn btn-secondary" bindtap="handleBgUpload">选择图片</button>
+        <button class="btn btn-ghost" bindtap="handleClearBg">清除背景</button>
+      </view>
+    </view>
+    <view class="modal-actions">
+      <button class="btn btn-secondary" bindtap="handleSettingsClose">取消</button>
+      <button class="btn btn-primary" bindtap="saveSettings">保存</button>
+    </view>
+  </view>
+</view>
+
+<!-- 密码弹窗 -->
+<view wx:if="{{passwordModal.visible}}" class="modal-mask">
+  <view class="modal">
+    <view class="modal-title">{{passwordModal.message}}</view>
+    <input class="input" password="true" value="{{passwordModal.value}}" bindinput="handlePasswordInput" placeholder="请输入密码" />
+    <view wx:if="{{passwordModal.error}}" class="password-error">{{passwordModal.error}}</view>
+    <view class="modal-actions">
+      <button class="btn btn-secondary" bindtap="handlePasswordCancel">取消</button>
+      <button class="btn btn-primary" bindtap="handlePasswordConfirm">确认</button>
+    </view>
+  </view>
+</view>
