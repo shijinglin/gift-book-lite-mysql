@@ -246,6 +246,19 @@
         margin-top: 5px;
       }
 
+      /* 底部组：数字金额 + 礼品备注，作为单一 flex item 参与外层 space-between，
+         保证姓名/贺礼/大写金额三项的上下分布不被备注出现所打乱 */
+      .gift-bottom {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-start;
+        width: 100%;
+        height: 44px;          /* 固定高度：让外层 flex-grow 分配的可用空间在有/无备注时一致，
+                                   保证姓名 / 贺礼 / 大写金额三行位置不漂移；备注仅在此区域内浮动 */
+        flex: 0 0 44px;
+      }
+
       .gift-gift {
         font-size: 11px;
         color: var(--theme-color, #c0392b);
@@ -1752,8 +1765,10 @@
                 return;
               }
 
-              if (!Number.isFinite(amount) || amount <= 0) {
-                alert("请输入有效的金额");
+              // 选「其他」时可能只送礼品没送钱，允许金额为 0；负数一律拒绝
+              const allowZero = formData.type === "其他";
+              if (!Number.isFinite(amount) || amount < 0 || (!allowZero && amount === 0)) {
+                alert(allowZero ? "金额不能为负数" : "请输入有效的金额");
                 return;
               }
 
@@ -1886,7 +1901,9 @@
                           <div class="gift-name vertical-text">&#8203;</div>
                           <div class="gift-label vertical-text">${lableText}</div>
                           <div class="gift-amount-chinese vertical-text">&#8203;</div>
-                          <div class="gift-amount-numeric">&#8203;</div>
+                          <div class="gift-bottom">
+                            <div class="gift-amount-numeric">&#8203;</div>
+                          </div>
                         </div>
                       </div>
                     `;
@@ -1904,8 +1921,10 @@
                           <div class="gift-name vertical-text">${name}</div>
                           <div class="gift-label vertical-text">${lableText}</div>
                           <div class="gift-amount-chinese vertical-text">${Utils.amountToChinese(gift.amount)}</div>
-                          <div class="gift-amount-numeric">¥${Utils.formatPlainAmount(gift.amount)}</div>
-                          ${giftLabel}
+                          <div class="gift-bottom">
+                            <div class="gift-amount-numeric">¥${Utils.formatPlainAmount(gift.amount)}</div>
+                            ${giftLabel}
+                          </div>
                         </div>
                       </div>
                     `;

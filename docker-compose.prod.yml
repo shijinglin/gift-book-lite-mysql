@@ -14,18 +14,20 @@ services:
     ports:
       - "8080:3000"
     environment:
-      - TZ=Asia/Shanghai
-      - HOST=0.0.0.0
-      - PORT=3000
+      TZ: Asia/Shanghai
+      HOST: 0.0.0.0
+      PORT: 3000
+      NODE_ENV: production
       # ── 数据库连接（外部 MySQL，分参数明文）──
-      - DB_HOST=172.17.0.1
-      - DB_PORT=8306
-      - DB_NAME=app_giftbook
-      - DB_USER=giftbook
-      - DB_PASSWORD=你的密码
+      DB_HOST: 172.17.0.1
+      DB_PORT: 3306
+      DB_NAME: app_giftbook
+      DB_USER: giftbook
+      # 密码含 $ 时需写成 $$（compose 插值符）
+      DB_PASSWORD: 你的密码
       # 对外访问根地址（HTTPS 域名），用于拼接背景图 URL；
       # Nginx 反代已正确转发 X-Forwarded-Proto 时可留空。
-      - PUBLIC_BASE_URL=
+      PUBLIC_BASE_URL: ""
     volumes:
       # 上传文件持久化：容器内上传目录固定为 /app/server/uploads（代码写死），
       # 宿主机侧可自定义（此处为 /data/giftbook/files）。

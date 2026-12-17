@@ -13,8 +13,9 @@ RUN cd /app/server && npm install --omit=dev
 # 2) 复制后端源码
 COPY server/ /app/server/
 
-# 3) 复制前端（后端 Express 同域托管：index.html + dist/）
+# 3) 复制前端（后端 Express 同域托管：index.html + dist/ + 副屏 guest-screen.html）
 COPY index.html /app/index.html
+COPY guest-screen.html /app/guest-screen.html
 COPY dist/ /app/dist/
 
 # 4) 确保上传目录存在（运行时由 docker 卷挂载覆盖，容器内仍需有该路径）

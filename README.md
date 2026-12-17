@@ -140,6 +140,7 @@ ALTER TABLE settings
 ```
 gift-book-lite-mysql/
 ├── index.html                  # Web 单文件应用（UI + Vue 业务逻辑，经后端 API 访问 MySQL）
+├── guest-screen.html           # 副屏展示页面（与主屏同源托管，postMessage 实时同步）
 ├── dist/                       # 静态依赖
 │   ├── css/                    # bootstrap / bootstrap-icons / swiper 样式
 │   ├── js/                     # vue / xlsx / bootstrap / swiper / jspdf / html2canvas
@@ -179,7 +180,7 @@ gift-book-lite-mysql/
   - 录入字段：姓名、金额、收款方式（现金 / 微信 / 支付宝 / 其他）、结构化备注（礼品 / 关系 / 电话 / 住址 / 自定义）、录入时间。
   - 金额自动转 **中文大写**（壹贰叁…元角分），用于礼簿展示与导出。
   - 支持新增、编辑、查看详情、删除；新增 / 编辑后列表自动刷新并高亮最新记录。
-  - 校验：姓名非空、金额必须为正数；新增时若已存在「同名 + 同金额」记录会弹确认，避免重复录入。
+  - 校验：姓名非空；金额不能为负数，且仅当收款方式为「其他」时允许为 `0`（只送礼未送钱），其余方式必须为正数；新增时若已存在「同名 + 同金额」记录会弹确认，避免重复录入。
   - 新增成功后可选 **语音播报**（Web Speech API，朗读姓名与中文大写金额），开关在「礼簿设置 → 录入提示」，偏好存本地。
 
 - **礼簿展示**
@@ -309,9 +310,9 @@ server/
 
 ### 6.1 部署形态
 
-后端 Express 已内置托管前端：访问 `http://<host>:<port>/` 即返回 `index.html`，`/dist/*` 静态资源、`/api/*` 接口、`/uploads/*` 背景图均在**同一域名同一端口**下提供。因此：
+后端 Express 已内置托管前端：访问 `http://<host>:<port>/` 即返回 `index.html`，`/dist/*` 静态资源、`/api/*` 接口、`/uploads/*` 背景图，以及副屏页面 `/guest-screen.html` 均在**同一域名同一端口**下提供。因此：
 
-- **单站部署（推荐）**：把 `server/` + 项目根的 `index.html`、`dist/` 一起部署，前端默认 `API_BASE=""`（同域相对路径），**无跨域、无需配置 CORS**。外层用 Nginx 反向代理终止 HTTPS（证书配在 Nginx，后端保持单 HTTP 端口），一个域名即可对外提供 Web 服务。
+- **单站部署（推荐）**：把 `server/` + 项目根的 `index.html`、`guest-screen.html`、`dist/` 一起部署，前端默认 `API_BASE=""`（同域相对路径），**无跨域、无需配置 CORS**。外层用 Nginx 反向代理终止 HTTPS（证书配在 Nginx，后端保持单 HTTP 端口），一个域名即可对外提供 Web 服务。
 - **分离部署（可选）**：前端单独放静态托管/CDN，后端独立部署。此时需在 `index.html` 顶部把 `API_BASE` 改成后端的完整地址（如 `https://api.example.com`），并在后端放开对应 CORS 源。
 
 ### 6.2 Node.js 直接部署（本地运行）
@@ -340,7 +341,7 @@ npm start                   # 启动服务，默认 http://localhost:3000
 
 ## 七、编译与发布（Docker）
 
-项目根目录提供 `Dockerfile` + `.dockerignore`，以及两份 Compose 配置，按需选用。镜像构建上下文为**项目根目录**（镜像内需同时包含 `index.html`、`dist/` 与 `server/`）。
+项目根目录提供 `Dockerfile` + `.dockerignore`，以及两份 Compose 配置，按需选用。镜像构建上下文为**项目根目录**（镜像内需同时包含 `index.html`、`guest-screen.html`、`dist/` 与 `server/`，缺一不可——少了 `guest-screen.html` 会导致副屏 404）。
 
 ### 7.1 构建镜像
 
@@ -349,6 +350,7 @@ npm start                   # 启动服务，默认 http://localhost:3000
 ```bash
 cd /data/giftbook/src      # 进入源码目录（git clone 目标）
 git pull                   # 拉取最新代码（只影响 src，不会动 files）
+cd gift-book-lite-mysql/   # 进入项目名称目录
 docker build -t giftbook:1.0.2612.17 .
 docker images              # 查看已构建的镜像
 ```
