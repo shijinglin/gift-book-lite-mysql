@@ -1,0 +1,33 @@
+# gift-book-lite 生产部署（单服务，连接外部 MySQL）
+# 用法：
+#   1) 先在外部 MySQL 创建库并授权（业务用户需有建表权限）：
+#        CREATE DATABASE IF NOT EXISTS app_giftbook DEFAULT CHARACTER SET utf8mb4;
+#        GRANT ALL PRIVILEGES ON app_giftbook.* TO 'giftbook'@'%';
+#        FLUSH PRIVILEGES;
+#   2) docker compose -f docker-compose.prod.yml up -d
+# 注意：compose 中 $ 是插值符，密码里若含 $ 需写成 $$
+
+services:
+  giftbook:
+    image: giftbook:1.0.2612.17
+    container_name: giftbook
+    ports:
+      - "8080:3000"
+    environment:
+      - TZ=Asia/Shanghai
+      - HOST=0.0.0.0
+      - PORT=3000
+      # ── 数据库连接（外部 MySQL，分参数明文）──
+      - DB_HOST=172.17.0.1
+      - DB_PORT=8306
+      - DB_NAME=app_giftbook
+      - DB_USER=giftbook
+      - DB_PASSWORD=你的密码
+      # 对外访问根地址（HTTPS 域名），用于拼接背景图 URL；
+      # Nginx 反代已正确转发 X-Forwarded-Proto 时可留空。
+      - PUBLIC_BASE_URL=
+    volumes:
+      # 上传文件持久化：容器内上传目录固定为 /app/server/uploads（代码写死），
+      # 宿主机侧可自定义（此处为 /data/giftbook/files）。
+      - /data/giftbook/files:/app/server/uploads
+    restart: unless-stopped

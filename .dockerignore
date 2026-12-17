@@ -1,0 +1,37 @@
+# 依赖（镜像内会重新安装，避免把宿主机的 node_modules 打进去）
+**/node_modules
+
+# Git
+**/.git
+**/.gitignore
+
+# 环境变量与密钥（部署时由 docker-compose 环境变量注入，绝不打包进镜像）
+.env
+**/.env
+*.local
+
+# 日志
+*.log
+npm-debug.log*
+
+# 本地上传内容（运行时由卷挂载提供，不打进镜像）
+server/uploads/*
+!server/uploads/.gitkeep
+
+# 持久化数据目录（宿主机生成，不进镜像）
+data/
+
+# 不参与 Web 后端部署的目录，减小构建上下文
+wechat-miniprogram/
+docs/
+
+# Docker 自身文件（无需打进镜像）
+Dockerfile
+docker-compose*.yml
+.dockerignore
+
+# 临时/编辑器文件
+*.tmp
+*.swp
+.vscode/
+.idea/

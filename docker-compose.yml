@@ -1,0 +1,56 @@
+# gift-book-lite Docker Compose 部署
+# 使用前：cp .env.example .env，按需修改 .env 中的密码/域名
+# 启动：docker compose up -d --build
+# 查看日志：docker compose logs -f app
+
+services:
+  app:
+    build: .
+    container_name: giftbook-app
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    environment:
+      - HOST=0.0.0.0
+      - PORT=3000
+      - DB_HOST=${DB_HOST:-db}
+      - DB_PORT=${DB_PORT:-3306}
+      - DB_USER=${DB_USER:-giftbook}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_NAME=${DB_NAME:-gift_book_lite}
+      # 对外访问的根地址（如 https://your-domain.com），用于拼接背景图 URL。
+      # 走 Nginx 反代时若已正确转发 X-Forwarded-Proto，可留空（后端 trust proxy 会取 https）。
+      - PUBLIC_BASE_URL=${PUBLIC_BASE_URL:-}
+      - NODE_ENV=production
+    volumes:
+      # 上传的背景图持久化到宿主机，容器重建不丢失
+      - ./data/uploads:/app/server/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+    # 启动时先确保表结构存在（仅建表，库由下方 mysql 服务的 MYSQL_DATABASE 创建），再启动服务
+    command: sh -c "node src/initDb.js && node src/index.js"
+
+  db:
+    image: mysql:8.0
+    container_name: giftbook-db
+    restart: unless-stopped
+    environment:
+      - MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD}
+      - MYSQL_DATABASE=${DB_NAME:-gift_book_lite}
+      - MYSQL_USER=${DB_USER:-giftbook}
+      - MYSQL_PASSWORD=${DB_PASSWORD}
+      - TZ=Asia/Shanghai
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-authentication-plugin=mysql_native_password
+    volumes:
+      # 数据库数据持久化到宿主机
+      - ./data/mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p$$MYSQL_ROOT_PASSWORD"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s

@@ -772,9 +772,12 @@
       const { createApp, ref, computed, watch, onMounted, onBeforeUnmount, reactive, nextTick } = Vue;
 
       // ==================== 常量定义 ====================
+      // 后端 API 基地址：默认空字符串 = 与前端同域（由 Express 托管，单站部署，无跨域）。
+      // 本地前后端分离开发时，可改为 "http://localhost:3000"，
+      // 或在本脚本执行前设置 window.__GBL_API_BASE__ = "http://localhost:3000"。
+      const API_BASE = (window.__GBL_API_BASE__ || "").replace(/\/+$/, "");
+
       const CONSTANTS = {
-        DB_NAME: "GiftBookLiteDB",
-        DB_VERSION: 2,
         DEFAULT_BG_PATH: "./dist/img/bg.jpg",
         CACHE_NAME: "giftbook-images-v1",
         PAYMENT_TYPES: ["现金", "微信", "支付宝", "其他"],
@@ -976,146 +979,124 @@
         }
       }
 
-      // ==================== IndexedDB 服务 ====================
+      // ==================== 后端 API 服务（替代 IndexedDB） ====================
+      // 统一请求：后端返回 { code, message, data }，code !== 0 时抛错
+      async function apiRequest(path, options = {}) {
+        const res = await fetch(API_BASE + path, {
+          headers: { "Content-Type": "application/json" },
+          ...options,
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok || json.code !== 0) {
+          throw new Error(json.message || `请求失败 (${res.status})`);
+        }
+        return json.data;
+      }
+
       class DatabaseService {
-        constructor() {
-          this.db = null;
-        }
-
-        init() {
-          return new Promise((resolve, reject) => {
-            const request = indexedDB.open(CONSTANTS.DB_NAME, CONSTANTS.DB_VERSION);
-
-            request.onupgradeneeded = (event) => {
-              const db = event.target.result;
-
-              if (!db.objectStoreNames.contains("events")) {
-                db.createObjectStore("events", { keyPath: "id", autoIncrement: true });
-              }
-
-              if (!db.objectStoreNames.contains("gifts")) {
-                const giftStore = db.createObjectStore("gifts", { keyPath: "id", autoIncrement: true });
-                giftStore.createIndex("eventId", "eventId", { unique: false });
-              }
-
-              if (!db.objectStoreNames.contains("settings")) {
-                db.createObjectStore("settings", { keyPath: "eventId" });
-              }
-
-              if (!db.objectStoreNames.contains("session")) {
-                db.createObjectStore("session", { keyPath: "key" });
-              }
-            };
-
-            request.onsuccess = (event) => {
-              this.db = event.target.result;
-              resolve(this.db);
-            };
-
-            request.onerror = (event) => {
-              console.error("IndexedDB error:", event.target.error);
-              reject(event.target.error);
-            };
-          });
-        }
-
-        _transaction(storeName, mode, callback) {
-          return new Promise((resolve, reject) => {
-            const transaction = this.db.transaction(storeName, mode);
-            const store = transaction.objectStore(storeName);
-            const request = callback(store);
-
-            request.onsuccess = () => resolve(request.result);
-            request.onerror = (e) => reject(e.target.error);
-          });
+        // 无需打开本地库，保留空实现兼容原调用
+        async init() {
+          return true;
         }
 
         getAllEvents() {
-          return this._transaction("events", "readonly", (store) => store.getAll());
+          return apiRequest("/api/events");
         }
 
         getEvent(id) {
-          return this._transaction("events", "readonly", (store) => store.get(id));
+          return apiRequest(`/api/events/${id}`);
         }
 
-        addEvent(event) {
-          return this._transaction("events", "readwrite", (store) => store.add(event));
+        async addEvent(event) {
+          const data = await apiRequest("/api/events", {
+            method: "POST",
+            body: JSON.stringify(event),
+          });
+          return data.id; // 与原 IndexedDB 行为一致：返回新记录 id
         }
 
         updateEvent(event) {
-          return this._transaction("events", "readwrite", (store) => store.put(event));
+          return apiRequest(`/api/events/${event.id}`, {
+            method: "PUT",
+            body: JSON.stringify(event),
+          });
         }
 
         deleteEvent(id) {
-          return this._transaction("events", "readwrite", (store) => store.delete(id));
+          return apiRequest(`/api/events/${id}`, { method: "DELETE" });
         }
 
         getGiftsByEventId(eventId) {
-          return new Promise((resolve, reject) => {
-            const transaction = this.db.transaction("gifts", "readonly");
-            const store = transaction.objectStore("gifts");
-            const index = store.index("eventId");
-            const request = index.getAll(eventId);
-
-            request.onsuccess = () => resolve(request.result);
-            request.onerror = (e) => reject(e.target.error);
-          });
+          return apiRequest(`/api/events/${eventId}/gifts`);
         }
 
-        addGift(gift) {
-          return this._transaction("gifts", "readwrite", (store) => store.add(gift));
+        async addGift(gift) {
+          const data = await apiRequest("/api/gifts", {
+            method: "POST",
+            body: JSON.stringify(gift),
+          });
+          return data.id;
         }
 
         updateGift(gift) {
-          return this._transaction("gifts", "readwrite", (store) => store.put(gift));
-        }
-
-        deleteGift(id) {
-          return this._transaction("gifts", "readwrite", (store) => store.delete(id));
-        }
-
-        deleteGiftsByEventId(eventId) {
-          return new Promise((resolve, reject) => {
-            const transaction = this.db.transaction("gifts", "readwrite");
-            const store = transaction.objectStore("gifts");
-            const index = store.index("eventId");
-            const request = index.openCursor(eventId);
-
-            request.onsuccess = (event) => {
-              const cursor = event.target.result;
-              if (cursor) {
-                cursor.delete();
-                cursor.continue();
-              } else {
-                resolve();
-              }
-            };
-            request.onerror = (e) => reject(e.target.error);
+          return apiRequest(`/api/gifts/${gift.id}`, {
+            method: "PUT",
+            body: JSON.stringify(gift),
           });
         }
 
+        deleteGift(id) {
+          return apiRequest(`/api/gifts/${id}`, { method: "DELETE" });
+        }
+
+        // 事项删除时由后端外键 ON DELETE CASCADE 级联清理，此处保留空实现兼容调用顺序
+        async deleteGiftsByEventId(eventId) {
+          return true;
+        }
+
         getSettings(eventId) {
-          return this._transaction("settings", "readonly", (store) => store.get(eventId));
+          return apiRequest(`/api/events/${eventId}/settings`);
         }
 
         saveSettings(eventId, settings) {
-          return this._transaction("settings", "readwrite", (store) => store.put({ eventId, ...settings }));
+          return apiRequest(`/api/events/${eventId}/settings`, {
+            method: "PUT",
+            body: JSON.stringify(settings),
+          });
         }
 
-        deleteSettings(eventId) {
-          return this._transaction("settings", "readwrite", (store) => store.delete(eventId));
+        // 事项删除时由后端级联清理，空实现兼容
+        async deleteSettings(eventId) {
+          return true;
         }
 
+        // ---- session 改用 localStorage（仅客户端会话状态，不上云）----
         getSession(key) {
-          return this._transaction("session", "readonly", (store) => store.get(key));
+          try {
+            const raw = localStorage.getItem(`gbl:session:${key}`);
+            if (raw === null) return null;
+            return { key, value: JSON.parse(raw) };
+          } catch (e) {
+            return null;
+          }
         }
 
         setSession(key, value) {
-          return this._transaction("session", "readwrite", (store) => store.put({ key, value }));
+          try {
+            localStorage.setItem(`gbl:session:${key}`, JSON.stringify(value));
+          } catch (e) {
+            console.warn("setSession failed:", e);
+          }
+          return Promise.resolve({ key, value });
         }
 
         deleteSession(key) {
-          return this._transaction("session", "readwrite", (store) => store.delete(key));
+          try {
+            localStorage.removeItem(`gbl:session:${key}`);
+          } catch (e) {
+            console.warn("deleteSession failed:", e);
+          }
+          return Promise.resolve();
         }
       }
 
@@ -1319,7 +1300,9 @@
 
             try {
               const saved = await dbService.getSettings(eventId);
-              const bgUrl = await cacheService.getBackgroundImage();
+              // 背景图优先级：后端存储的自定义 URL > 本地缓存默认图 > 静态默认图
+              const cachedBg = await cacheService.getBackgroundImage();
+              const bgUrl = saved?.background || cachedBg || CONSTANTS.DEFAULT_BG_PATH;
 
               if (saved) {
                 // 修复1: 确保所有字段都正确加载,如果某个字段缺失则使用默认值
@@ -1336,8 +1319,8 @@
               }
             } catch (error) {
               console.warn("加载礼簿设置失败,已使用默认值:", error);
-              const bgUrl = await cacheService.getBackgroundImage();
-              settingsForm.value = { ...defaults, background: bgUrl };
+              const cachedBg = await cacheService.getBackgroundImage();
+              settingsForm.value = { ...defaults, background: cachedBg || CONSTANTS.DEFAULT_BG_PATH };
             }
           };
 
@@ -1500,11 +1483,13 @@
                 if (newTheme !== oldTheme) {
                   const newDefaultSettings = Utils.createDefaultSettings(newTheme);
 
+                  // 切换主题时重置为默认设置，并清空自定义背景（存空 → 后端加载时回退默认图）
                   await dbService.saveSettings(currentEvent.value.id, {
                     displayCount: newDefaultSettings.displayCount,
                     fontName: newDefaultSettings.fontName,
                     fontLabel: newDefaultSettings.fontLabel,
                     fontAmount: newDefaultSettings.fontAmount,
+                    background: "",
                   });
 
                   await cacheService.clearBackgroundImage();
@@ -1854,7 +1839,7 @@
             isFullscreen.value = !!(document.fullscreenElement || document.webkitFullscreenElement);
           };
 
-          const saveSettings = async () => {
+          const saveSettings = async (options = {}) => {
             if (!currentEvent.value) return;
 
             try {
@@ -1871,16 +1856,24 @@
 
               settingsForm.value = normalizedSettings;
 
+              // 仅持久化用户上传的背景图 URL；默认图（blob: 或静态路径）不入库，加载时回退默认
+              const bg = String(normalizedSettings.background || "");
+              const persistBg =
+                bg && !bg.startsWith("blob:") && bg !== CONSTANTS.DEFAULT_BG_PATH ? bg : "";
+
               await dbService.saveSettings(currentEvent.value.id, {
                 displayCount: normalizedSettings.displayCount,
                 fontName: normalizedSettings.fontName,
                 fontLabel: normalizedSettings.fontLabel,
                 fontAmount: normalizedSettings.fontAmount,
+                background: persistBg,
               });
 
               await nextTick();
               await initSwiper();
-              modals.settings?.hide();
+              if (options.hideModal !== false) {
+                modals.settings?.hide();
+              }
             } catch (error) {
               console.error("保存设置失败:", error);
               alert("保存设置失败,请重试");
@@ -1896,22 +1889,40 @@
           const handleBgUpload = async (e) => {
             const file = e.target.files?.[0];
             if (!file) return;
+            if (!currentEvent.value) return;
 
-            const reader = new FileReader();
-            reader.onload = async (event) => {
-              const dataUrl = event.target.result;
-              const cachedUrl = await cacheService.setBackgroundImage(dataUrl);
-              if (cachedUrl) {
-                settingsForm.value.background = cachedUrl;
+            try {
+              const formData = new FormData();
+              formData.append("file", file);
+              const res = await fetch(API_BASE + "/api/upload/background", {
+                method: "POST",
+                body: formData,
+              });
+              const json = await res.json().catch(() => ({}));
+              if (!res.ok || json.code !== 0) {
+                alert(json.message || "背景图上传失败");
+                return;
               }
-            };
-            reader.readAsDataURL(file);
+              const url = json.data?.url;
+              if (!url) {
+                alert("背景图上传失败");
+                return;
+              }
+              settingsForm.value.background = url;
+              // 立即持久化到后端，但不关闭设置弹窗
+              await saveSettings({ hideModal: false });
+            } catch (error) {
+              console.error("背景图上传失败:", error);
+              alert("背景图上传失败,请重试");
+            }
           };
 
           const clearBgImage = async () => {
             await cacheService.clearBackgroundImage();
-            const bgUrl = await cacheService.getBackgroundImage();
+            const bgUrl = (await cacheService.getBackgroundImage()) || CONSTANTS.DEFAULT_BG_PATH;
             settingsForm.value.background = bgUrl;
+            // 持久化：清空自定义背景（存空），后端加载时回退默认图；不关闭弹窗
+            await saveSettings({ hideModal: false });
 
             const input = document.getElementById("bgUpload");
             if (input) input.value = "";
@@ -2116,13 +2127,17 @@
           onMounted(async () => {
             initModals();
 
-            await dbService.init();
-            await cacheService.init();
-            await loadEvents();
-
-            await attemptAutoReconnect();
-
-            isLoading.value = false;
+            try {
+              await dbService.init();
+              await cacheService.init();
+              await loadEvents();
+              await attemptAutoReconnect();
+            } catch (error) {
+              console.error("初始化加载失败:", error);
+              alert("数据加载失败，请确认后端服务已启动后刷新页面重试。");
+            } finally {
+              isLoading.value = false;
+            }
 
             updatePageSize();
 

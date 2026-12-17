@@ -1,6 +1,12 @@
 const { DEFAULT_SETTINGS } = require("./constants");
+const sha256 = require("./sha256");
 
 const Utils = {
+  // 与 Web 端 crypto.subtle SHA-256 hex 一致，用于事项密码哈希（Web / 小程序两端互通）
+  sha256(input = "") {
+    return sha256(input);
+  },
+
   simpleHash(input = "") {
     const str = String(input);
     let hash = 0;

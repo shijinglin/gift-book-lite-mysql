@@ -1,0 +1,22 @@
+# 环境变量 / 密钥（Docker 部署与本地配置，绝不提交）
+.env
+.env.*
+!.env.example
+
+# Docker 持久化数据（宿主机生成，不进版本库）
+data/
+
+# 后端依赖与上传内容（部署时重建 / 卷挂载提供）
+server/node_modules/
+server/uploads/*
+!server/uploads/.gitkeep
+
+# 日志
+*.log
+npm-debug.log*
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+*.swp
+Thumbs.db

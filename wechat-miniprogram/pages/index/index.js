@@ -1,6 +1,7 @@
 const Utils = require("../../utils/utils");
 const { PAYMENT_TYPES, THEMES } = require("../../utils/constants");
 const { EventStore, GiftStore, SettingStore, SessionStore } = require("../../utils/storage");
+const api = require("../../utils/api");
 
 const eventStore = new EventStore();
 const giftStore = new GiftStore();
@@ -51,10 +52,10 @@ Page({
     passwordModal: { visible: false, message: "", value: "", error: "" }
   },
 
-  onLoad() {
+  async onLoad() {
     this.passwordHandler = null;
     this.highlightTimer = null;
-    this.bootstrap();
+    await this.bootstrap();
   },
 
   onUnload() {
@@ -63,15 +64,20 @@ Page({
     }
   },
 
-  bootstrap() {
-    const events = eventStore.list();
-    const unlocked = {};
-    events.forEach((evt) => {
-      unlocked[evt.id] = sessionStore.isUnlocked(evt.id);
-    });
-    this.setData({ events, unlockedEvents: unlocked, isLoading: false });
-    if (events.length) {
-      this.selectEvent(events[0].id, { auto: true });
+  async bootstrap() {
+    try {
+      const events = await eventStore.list();
+      const unlocked = {};
+      events.forEach((evt) => {
+        unlocked[evt.id] = sessionStore.isUnlocked(evt.id);
+      });
+      this.setData({ events, unlockedEvents: unlocked, isLoading: false });
+      if (events.length) {
+        this.selectEvent(events[0].id, { auto: true });
+      }
+    } catch (error) {
+      this.setData({ isLoading: false });
+      wx.showToast({ title: (error && error.message) || "加载失败", icon: "none" });
     }
   },
 
@@ -79,8 +85,8 @@ Page({
     this.setData({ ui: { ...this.data.ui, ...patch } });
   },
 
-  selectEvent(eventId, options = {}) {
-    const event = eventStore.find(eventId);
+  async selectEvent(eventId, options = {}) {
+    const event = await eventStore.find(eventId);
     if (!event) return;
     const unlocked = this.data.unlockedEvents[eventId];
     if (event.passwordHash && !unlocked) {
@@ -95,10 +101,10 @@ Page({
   },
 
   async loadEventData(eventId) {
-    const event = eventStore.find(eventId);
+    const event = await eventStore.find(eventId);
     if (!event) return;
-    const gifts = giftStore.list(eventId);
-    const settings = settingStore.get(eventId) || Utils.createDefaultSettings(event.style);
+    const gifts = await giftStore.list(eventId);
+    const settings = (await settingStore.get(eventId)) || Utils.createDefaultSettings(event.style);
     const themeKey = Utils.normalizeTheme(event.style);
     const themeClass = (THEMES[themeKey] && THEMES[themeKey].className) || THEMES.festive.className;
     const backgroundStyle = settings.background ? `background-image:url(${settings.background});background-size:cover;` : "";
@@ -203,7 +209,7 @@ Page({
     this.openPasswordModal({
       message: `请输入【${event.name}】的管理密码`,
       onSubmit: async (value) => {
-        if (Utils.simpleHash(value) !== event.passwordHash) {
+        if (Utils.sha256(value) !== event.passwordHash) {
           throw new Error("密码不正确");
         }
         sessionStore.unlock(event.id);
@@ -221,7 +227,7 @@ Page({
       this.openPasswordModal({
         message: message || `请输入【${event.name}】的管理密码`,
         onSubmit: async (value) => {
-          if (Utils.simpleHash(value) !== event.passwordHash) {
+          if (Utils.sha256(value) !== event.passwordHash) {
             throw new Error("密码不正确");
           }
           sessionStore.unlock(event.id);
@@ -249,8 +255,8 @@ Page({
     this.setUI({ showEventForm: false });
   },
 
-  handleEditEventTap(e) {
-    const event = eventStore.find(e.currentTarget.dataset.id);
+  async handleEditEventTap(e) {
+    const event = await eventStore.find(e.currentTarget.dataset.id);
     if (event) {
       this.openEventForm(event);
     }
@@ -265,7 +271,7 @@ Page({
     this.setData({ "eventForm.style": e.detail.value });
   },
 
-  saveEvent() {
+  async saveEvent() {
     const form = this.data.eventForm;
     const name = form.name.trim();
     if (!name) {
@@ -273,32 +279,38 @@ Page({
       return;
     }
     const style = Utils.normalizeTheme(form.style);
-    if (form.id) {
-      const current = eventStore.find(form.id);
-      if (!current) return;
-      const payload = {
-        ...current,
-        name,
-        style,
-        passwordHash: form.password ? Utils.simpleHash(form.password) : current.passwordHash
-      };
-      eventStore.update(payload);
-      this.setData({ events: eventStore.list() });
-      if (this.data.selectedEventId === form.id) {
-        this.loadEventData(form.id);
+    try {
+      if (form.id) {
+        const current = await eventStore.find(form.id);
+        if (!current) return;
+        const payload = {
+          ...current,
+          name,
+          style,
+          passwordHash: form.password ? Utils.sha256(form.password) : current.passwordHash
+        };
+        await eventStore.update(payload);
+        const events = await eventStore.list();
+        this.setData({ events });
+        if (this.data.selectedEventId === form.id) {
+          this.loadEventData(form.id);
+        }
+      } else {
+        const passwordHash = form.password ? Utils.sha256(form.password) : "";
+        const newEvent = await eventStore.add({ name, style, passwordHash });
+        const events = await eventStore.list();
+        this.setData({ events });
+        this.selectEvent(newEvent.id);
       }
-    } else {
-      const passwordHash = form.password ? Utils.simpleHash(form.password) : "";
-      const newEvent = eventStore.add({ name, style, passwordHash });
-      this.setData({ events: eventStore.list() });
-      this.selectEvent(newEvent.id);
+      this.setUI({ showEventForm: false });
+    } catch (error) {
+      wx.showToast({ title: (error && error.message) || "保存失败", icon: "none" });
     }
-    this.setUI({ showEventForm: false });
   },
 
-  handleDeleteEventTap(e) {
+  async handleDeleteEventTap(e) {
     const eventId = e.currentTarget.dataset.id;
-    const event = eventStore.find(eventId);
+    const event = await eventStore.find(eventId);
     if (!event) return;
     wx.showModal({
       title: "删除事项",
@@ -306,12 +318,12 @@ Page({
       success: (res) => {
         if (res.confirm) {
           this.ensureUnlocked(event, "请输入密码以删除此事项")
-            .then(() => {
-              eventStore.remove(eventId);
-              giftStore.removeByEvent(eventId);
-              settingStore.remove(eventId);
+            .then(async () => {
+              await eventStore.remove(eventId);
+              await giftStore.removeByEvent(eventId);
+              await settingStore.remove(eventId);
               sessionStore.lock(eventId);
-              const events = eventStore.list();
+              const events = await eventStore.list();
               this.setData({ events });
               if (this.data.selectedEventId === eventId) {
                 const nextEvent = events[0];
@@ -367,7 +379,7 @@ Page({
     this.setData({ "giftForm.type": e.detail.value });
   },
 
-  saveGift() {
+  async saveGift() {
     const { giftForm, currentEvent } = this.data;
     if (!currentEvent) return;
     const name = giftForm.name.trim();
@@ -380,26 +392,30 @@ Page({
       wx.showToast({ title: "金额无效", icon: "none" });
       return;
     }
-    if (giftForm.id) {
-      giftStore.update(currentEvent.id, {
-        ...giftForm,
-        name,
-        amount,
-        remark: giftForm.remark && giftForm.remark.trim() ? giftForm.remark.trim() : ""
-      });
-    } else {
-      const newGift = giftStore.add(currentEvent.id, {
-        ...giftForm,
-        name,
-        amount,
-        remark: giftForm.remark && giftForm.remark.trim() ? giftForm.remark.trim() : ""
-      });
-      this.highlightGift(newGift.id);
+    try {
+      if (giftForm.id) {
+        await giftStore.update(currentEvent.id, {
+          ...giftForm,
+          name,
+          amount,
+          remark: giftForm.remark && giftForm.remark.trim() ? giftForm.remark.trim() : ""
+        });
+      } else {
+        const newGift = await giftStore.add(currentEvent.id, {
+          ...giftForm,
+          name,
+          amount,
+          remark: giftForm.remark && giftForm.remark.trim() ? giftForm.remark.trim() : ""
+        });
+        this.highlightGift(newGift.id);
+      }
+      const gifts = await giftStore.list(currentEvent.id);
+      this.setData({ gifts });
+      this.recomputeDerivedState();
+      this.setUI({ showGiftForm: false });
+    } catch (error) {
+      wx.showToast({ title: (error && error.message) || "保存失败", icon: "none" });
     }
-    const gifts = giftStore.list(currentEvent.id);
-    this.setData({ gifts });
-    this.recomputeDerivedState();
-    this.setUI({ showGiftForm: false });
   },
 
   handleGiftDetailTap(e) {
@@ -441,9 +457,9 @@ Page({
       success: (res) => {
         if (res.confirm) {
           this.ensureUnlocked(currentEvent, "请输入密码以删除礼金记录")
-            .then(() => {
-              giftStore.remove(currentEvent.id, giftDetail.id);
-              const gifts = giftStore.list(currentEvent.id);
+            .then(async () => {
+              await giftStore.remove(currentEvent.id, giftDetail.id);
+              const gifts = await giftStore.list(currentEvent.id);
               this.setData({ gifts });
               this.recomputeDerivedState();
               this.setUI({ showGiftDetail: false });
@@ -496,8 +512,8 @@ Page({
       return;
     }
     this.ensureUnlocked(currentEvent)
-      .then(() => {
-        const settings = settingStore.get(currentEvent.id) || Utils.createDefaultSettings(currentEvent.style);
+      .then(async () => {
+        const settings = (await settingStore.get(currentEvent.id)) || Utils.createDefaultSettings(currentEvent.style);
         this.setData({ settingsForm: { ...settings } });
         this.setUI({ showSettings: true });
       })
@@ -516,24 +532,32 @@ Page({
   },
 
   handleBgUpload() {
+    const { currentEvent } = this.data;
+    if (!currentEvent) {
+      wx.showToast({ title: "请先创建事项", icon: "none" });
+      return;
+    }
     wx.chooseImage({
       count: 1,
-      success: (res) => {
-        const filePath = res.tempFilePaths[0];
-        const fs = wx.getFileSystemManager();
-        fs.readFile({
-          filePath,
-          encoding: "base64",
-          success: (result) => {
-            const ext = (filePath.split(".").pop() || "jpg").toLowerCase();
-            const mime = ext === "jpg" ? "jpeg" : ext;
-            const dataUrl = `data:image/${mime};base64,${result.data}`;
-            this.setData({ "settingsForm.background": dataUrl, backgroundStyle: `background-image:url(${dataUrl});background-size:cover;` });
-          },
-          fail: () => {
-            wx.showToast({ title: "读取图片失败", icon: "none" });
-          }
-        });
+      success: async (res) => {
+        const filePath = res.tempFilePaths && res.tempFilePaths[0];
+        if (!filePath) return;
+        try {
+          wx.showLoading({ title: "上传中", mask: true });
+          const data = await api.upload("/api/upload/background", filePath, "file");
+          const url = data && data.url;
+          if (!url) throw new Error("上传失败");
+          this.setData({
+            "settingsForm.background": url,
+            backgroundStyle: `background-image:url(${url});background-size:cover;`
+          });
+          await this.saveSettings({ silent: true });
+          wx.showToast({ title: "背景已更新", icon: "success" });
+        } catch (error) {
+          wx.showToast({ title: (error && error.message) || "上传失败", icon: "none" });
+        } finally {
+          wx.hideLoading();
+        }
       }
     });
   },
@@ -544,9 +568,10 @@ Page({
 
   handleClearBg() {
     this.setData({ "settingsForm.background": "", backgroundStyle: "" });
+    this.saveSettings({ silent: true });
   },
 
-  saveSettings() {
+  async saveSettings(options = {}) {
     const { currentEvent, settingsForm } = this.data;
     if (!currentEvent) return;
     const safeCount = Math.max(6, Math.min(24, Number(settingsForm.displayCount) || 12));
@@ -554,13 +579,19 @@ Page({
       ...settingsForm,
       displayCount: safeCount
     };
-    settingStore.save(currentEvent.id, payload);
-    this.setData({
-      settingsForm: payload,
-      backgroundStyle: payload.background ? `background-image:url(${payload.background});background-size:cover;` : ""
-    });
-    this.setUI({ showSettings: false });
-    wx.showToast({ title: "设置已保存", icon: "success" });
+    try {
+      await settingStore.save(currentEvent.id, payload);
+      this.setData({
+        settingsForm: payload,
+        backgroundStyle: payload.background ? `background-image:url(${payload.background});background-size:cover;` : ""
+      });
+      if (!options.silent) {
+        this.setUI({ showSettings: false });
+        wx.showToast({ title: "设置已保存", icon: "success" });
+      }
+    } catch (error) {
+      wx.showToast({ title: (error && error.message) || "保存失败", icon: "none" });
+    }
   },
 
   handleExportExcel() {

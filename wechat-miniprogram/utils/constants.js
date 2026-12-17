@@ -1,3 +1,7 @@
+// 后端 API 地址：部署时改为你的 HTTPS 域名（需在微信公众平台配置 request/uploadFile 合法域名）。
+// 本地联调可临时填 http://<电脑IP>:3000，并在开发者工具勾选「不校验合法域名」。
+const API_BASE_URL = "https://your-domain.com";
+
 const PAYMENT_TYPES = ["现金", "微信", "支付宝", "其他"];
 
 const DEFAULT_FONT_CONFIG = {
@@ -42,6 +46,7 @@ const THEMES = {
 };
 
 module.exports = {
+  API_BASE_URL,
   PAYMENT_TYPES,
   DEFAULT_SETTINGS,
   STORAGE_KEYS,
