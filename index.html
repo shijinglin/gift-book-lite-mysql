@@ -246,6 +246,18 @@
         margin-top: 5px;
       }
 
+      .gift-gift {
+        font-size: 11px;
+        color: var(--theme-color, #c0392b);
+        font-family: var(--default-font);
+        margin-top: 3px;
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        padding: 0 2px;
+      }
+
       .gift-empty-state {
         grid-column: 1 / -1;
         min-height: 420px;
@@ -368,6 +380,9 @@
                   <li><hr class="dropdown-divider" /></li>
                   <li>
                     <a class="dropdown-item" href="#" @click.prevent="handleShowSettings"><i class="bi bi-palette me-2"></i>礼簿设置</a>
+                  </li>
+                  <li>
+                    <a class="dropdown-item" href="#" @click.prevent="openGuestScreen"><i class="bi bi-display me-2"></i>开启副屏</a>
                   </li>
                   <li>
                     <a class="dropdown-item" href="#" @click.prevent="handleShowStats"><i class="bi bi-bar-chart-line me-2"></i>查看统计</a>
@@ -515,8 +530,34 @@
                     </div>
                   </div>
                   <div class="mb-3">
-                    <label for="giftRemark" class="form-label">备注 (选填)</label>
-                    <textarea class="form-control" id="giftRemark" rows="2" v-model="giftForm.remark"></textarea>
+                    <label class="form-label">礼品 / 物品 (选填)</label>
+                    <input type="text" class="form-control" v-model="giftForm.remarkData.gift" maxlength="50" placeholder="如：苹果手机、烟酒、定制摆件" />
+                  </div>
+                  <div class="mb-0">
+                    <button type="button" class="btn btn-sm btn-link p-0 text-decoration-none" @click="showRemarkFields = !showRemarkFields">
+                      <i :class="showRemarkFields ? 'bi bi-chevron-up' : 'bi bi-chevron-down'"></i>
+                      {{ showRemarkFields ? "收起" : "展开" }}更多信息（关系 / 电话 / 住址 / 自定义备注）
+                    </button>
+                  </div>
+                  <div v-if="showRemarkFields" class="mt-2">
+                    <div class="row g-2">
+                      <div class="col-md-6">
+                        <label class="form-label">关系</label>
+                        <input type="text" class="form-control" v-model="giftForm.remarkData.relation" maxlength="20" placeholder="如：同事、亲属、朋友" />
+                      </div>
+                      <div class="col-md-6">
+                        <label class="form-label">电话</label>
+                        <input type="text" class="form-control" v-model="giftForm.remarkData.phone" maxlength="20" placeholder="选填" />
+                      </div>
+                    </div>
+                    <div class="mt-2">
+                      <label class="form-label">住址</label>
+                      <input type="text" class="form-control" v-model="giftForm.remarkData.address" maxlength="100" placeholder="选填" />
+                    </div>
+                    <div class="mt-2">
+                      <label class="form-label">自定义备注</label>
+                      <textarea class="form-control" rows="2" v-model="giftForm.remarkData.custom" maxlength="200" placeholder="其他需要记录的内容"></textarea>
+                    </div>
                   </div>
                 </div>
                 <div class="modal-footer d-flex justify-content-between">
@@ -553,7 +594,17 @@
                   <small class="text-muted">收款方式</small>
                   <p class="mb-0">{{ giftDetail.type }}</p>
                 </div>
-                <div class="mb-3">
+                <div class="mb-3" v-if="hasRemarkData(giftDetail)">
+                  <small class="text-muted">礼品信息</small>
+                  <div class="row g-1 mt-1">
+                    <div v-if="giftDetail.remarkData?.gift" class="col-12"><span class="text-muted">礼品：</span>{{ giftDetail.remarkData.gift }}</div>
+                    <div v-if="giftDetail.remarkData?.relation" class="col-md-6"><span class="text-muted">关系：</span>{{ giftDetail.remarkData.relation }}</div>
+                    <div v-if="giftDetail.remarkData?.phone" class="col-md-6"><span class="text-muted">电话：</span>{{ giftDetail.remarkData.phone }}</div>
+                    <div v-if="giftDetail.remarkData?.address" class="col-12"><span class="text-muted">住址：</span>{{ giftDetail.remarkData.address }}</div>
+                    <div v-if="giftDetail.remarkData?.custom" class="col-12"><span class="text-muted">备注：</span>{{ giftDetail.remarkData.custom }}</div>
+                  </div>
+                </div>
+                <div class="mb-3" v-else>
                   <small class="text-muted">备注</small>
                   <p class="mb-0">{{ giftDetail.remark || '无' }}</p>
                 </div>
@@ -662,6 +713,46 @@
                       <input type="color" class="form-control form-control-sm form-control-color" v-model="settingsForm.fontAmount.color" />
                     </div>
                   </div>
+                </div>
+                <hr />
+                <div class="mb-3">
+                  <h6 class="mb-2"><i class="bi bi-display me-1"></i>副屏设置</h6>
+                  <div class="row g-3">
+                    <div class="col-md-6">
+                      <label for="qrAlipayUpload" class="form-label">支付宝收款码</label>
+                      <input class="form-control form-control-sm" type="file" id="qrAlipayUpload" @change="(e) => handleQrUpload(e, 'qrAlipay')" accept="image/*" />
+                      <div v-if="settingsForm.guestConfig?.qrAlipay" class="mt-2 d-flex align-items-center gap-2">
+                        <img :src="settingsForm.guestConfig.qrAlipay" alt="支付宝二维码" style="width:60px;height:60px;object-fit:cover;border:1px solid #ddd;border-radius:4px;" />
+                        <button type="button" class="btn btn-sm btn-outline-danger" @click="clearQrImage('qrAlipay')">清除</button>
+                      </div>
+                    </div>
+                    <div class="col-md-6">
+                      <label for="qrWechatUpload" class="form-label">微信收款码</label>
+                      <input class="form-control form-control-sm" type="file" id="qrWechatUpload" @change="(e) => handleQrUpload(e, 'qrWechat')" accept="image/*" />
+                      <div v-if="settingsForm.guestConfig?.qrWechat" class="mt-2 d-flex align-items-center gap-2">
+                        <img :src="settingsForm.guestConfig.qrWechat" alt="微信二维码" style="width:60px;height:60px;object-fit:cover;border:1px solid #ddd;border-radius:4px;" />
+                        <button type="button" class="btn btn-sm btn-outline-danger" @click="clearQrImage('qrWechat')">清除</button>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="mt-3">
+                    <label class="form-label">副屏自定义文字</label>
+                    <input type="text" class="form-control" v-model="settingsForm.guestConfig.guestText" maxlength="60" placeholder="副屏底部显示的文字，如：感谢您的光临" />
+                  </div>
+                  <div class="form-check form-switch mt-3">
+                    <input class="form-check-input" type="checkbox" id="hidePrivacy" v-model="settingsForm.guestConfig.hidePrivacy" />
+                    <label class="form-check-label" for="hidePrivacy">副屏隐私模式（仅最新一条显示全名，其余姓名脱敏）</label>
+                  </div>
+                </div>
+
+                <hr />
+                <div class="mb-3">
+                  <h6 class="mb-2"><i class="bi bi-megaphone me-1"></i>录入提示</h6>
+                  <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" id="voiceEnabled" v-model="voiceEnabled" @change="saveVoicePref" />
+                    <label class="form-check-label" for="voiceEnabled">语音播报（新增礼金时朗读姓名与金额）</label>
+                  </div>
+                  <small class="text-muted">需浏览器支持语音合成，部分浏览器首次需用户交互后生效。</small>
                 </div>
               </div>
               <div class="modal-footer">
@@ -889,6 +980,7 @@
           const defaults = {
             background: null,
             displayCount: 12,
+            guestConfig: Utils.defaultGuestConfig(),
           };
           if (theme === "solemn") {
             return {
@@ -904,6 +996,28 @@
             fontName: { family: "KaiTi", size: 22, color: "#333333" },
             fontLabel: { family: "SimSun", size: 26, color: "#cc0000" },
             fontAmount: { family: "KaiTi", size: 22, color: "#333333" },
+          };
+        },
+
+        defaultGuestConfig() {
+          return {
+            hidePrivacy: false,
+            qrAlipay: "",
+            qrWechat: "",
+            guestText: "",
+            layout: "default",
+          };
+        },
+
+        normalizeGuestConfig(config) {
+          const def = Utils.defaultGuestConfig();
+          const src = config && typeof config === "object" ? config : {};
+          return {
+            hidePrivacy: !!src.hidePrivacy,
+            qrAlipay: typeof src.qrAlipay === "string" ? src.qrAlipay : "",
+            qrWechat: typeof src.qrWechat === "string" ? src.qrWechat : "",
+            guestText: typeof src.guestText === "string" ? src.guestText : "",
+            layout: ["default", "card", "list"].includes(src.layout) ? src.layout : "default",
           };
         },
 
@@ -1134,8 +1248,11 @@
           });
 
           const eventForm = ref({});
-          const giftForm = ref({});
+          const giftForm = ref({ remarkData: { gift: "", relation: "", phone: "", address: "", custom: "" } });
           const giftDetail = ref(null);
+          const showRemarkFields = ref(false);
+          const voiceEnabled = ref(false);
+          let guestWindow = null;
 
           const passwordContext = ref({});
           const passwordInput = ref("");
@@ -1312,6 +1429,7 @@
                   fontName: Utils.normalizeFontConfig(saved.fontName, defaults.fontName),
                   fontLabel: Utils.normalizeFontConfig(saved.fontLabel, defaults.fontLabel),
                   fontAmount: Utils.normalizeFontConfig(saved.fontAmount, defaults.fontAmount),
+                  guestConfig: Utils.normalizeGuestConfig(saved.guestConfig),
                 };
               } else {
                 // 如果没有保存的设置,使用当前主题的默认值
@@ -1335,6 +1453,8 @@
               ...gift,
               amount: Number(gift.amount || 0),
               remark: gift.remark || "",
+              remarkData:
+                gift.remarkData && typeof gift.remarkData === "object" ? gift.remarkData : emptyRemarkData(),
               type: gift.type || "其他",
               createdAt: gift.createdAt || gift.updatedAt || new Date().toISOString(),
               updatedAt: gift.updatedAt || gift.createdAt || new Date().toISOString(),
@@ -1347,6 +1467,7 @@
             pendingSwiperFocusLatest = true;
             await nextTick();
             await initSwiper();
+            pushToGuest();
           };
 
           const logout = async () => {
@@ -1550,6 +1671,32 @@
             }
           };
 
+          const emptyRemarkData = () => ({ gift: "", relation: "", phone: "", address: "", custom: "" });
+
+          const normalizeRemarkDataForm = (rd) => {
+            const src = rd && typeof rd === "object" ? rd : {};
+            return {
+              gift: (src.gift || "").toString().trim(),
+              relation: (src.relation || "").toString().trim(),
+              phone: (src.phone || "").toString().trim(),
+              address: (src.address || "").toString().trim(),
+              custom: (src.custom || "").toString().trim(),
+            };
+          };
+
+          const hasRemarkData = (gift) => {
+            const rd = gift?.remarkData;
+            return !!(rd && (rd.gift || rd.relation || rd.phone || rd.address || rd.custom));
+          };
+
+          const escapeHtml = (s) =>
+            String(s == null ? "" : s)
+              .replace(/&/g, "&amp;")
+              .replace(/</g, "&lt;")
+              .replace(/>/g, "&gt;")
+              .replace(/"/g, "&quot;")
+              .replace(/'/g, "&#39;");
+
           const handleAddGift = () => {
             if (!currentEvent.value) return;
 
@@ -1560,20 +1707,28 @@
               amount: null,
               type: "现金",
               remark: "",
+              remarkData: emptyRemarkData(),
               createdAt: null,
               updatedAt: null,
             };
+            showRemarkFields.value = false;
             modals.gift?.show();
           };
 
           const handleEditGift = (gift, fromDetail = false) => {
             if (!gift) return;
+            const rd =
+              gift.remarkData && typeof gift.remarkData === "object"
+                ? { ...emptyRemarkData(), ...gift.remarkData }
+                : { ...emptyRemarkData(), custom: gift.remark || "" };
 
             giftForm.value = {
               ...gift,
               eventId: gift.eventId || currentEvent.value?.id,
               remark: gift.remark || "",
+              remarkData: rd,
             };
+            showRemarkFields.value = !!(rd.relation || rd.phone || rd.address || rd.custom);
 
             if (fromDetail) {
               modals.giftDetail?.hide();
@@ -1590,8 +1745,9 @@
             try {
               const formData = giftForm.value;
               const amount = Number(formData.amount);
+              const name = formData.name.trim();
 
-              if (!formData.name.trim()) {
+              if (!name) {
                 alert("姓名不能为空");
                 return;
               }
@@ -1601,16 +1757,29 @@
                 return;
               }
 
+              // 重复检测：同名 + 同金额时提示确认（仅新增）
+              if (!formData.id) {
+                const dup = gifts.value.find(
+                  (g) => (g.name || "").trim() === name && Number(g.amount) === amount
+                );
+                if (dup && !confirm(`已存在「${name}」金额 ${amount} 元的记录，是否仍然保存？`)) {
+                  return;
+                }
+              }
+
+              const remarkData = normalizeRemarkDataForm(formData.remarkData);
+              const remark = remarkData.custom || "";
               const now = new Date().toISOString();
 
               if (formData.id) {
                 const updatedGift = {
                   ...formData,
                   eventId: currentEvent.value.id,
-                  name: formData.name.trim(),
+                  name,
                   amount,
                   type: formData.type,
-                  remark: formData.remark?.trim() || "",
+                  remark,
+                  remarkData,
                   createdAt: formData.createdAt || now,
                   updatedAt: now,
                 };
@@ -1618,13 +1787,15 @@
                 await dbService.updateGift(updatedGift);
                 await loadGifts(currentEvent.value.id);
                 highlightGift(formData.id);
+                pushToGuest();
               } else {
                 const newGift = {
                   eventId: currentEvent.value.id,
-                  name: formData.name.trim(),
+                  name,
                   amount,
                   type: formData.type,
-                  remark: formData.remark?.trim() || "",
+                  remark,
+                  remarkData,
                   createdAt: now,
                   updatedAt: now,
                 };
@@ -1632,6 +1803,8 @@
                 const newId = await dbService.addGift(newGift);
                 await loadGifts(currentEvent.value.id);
                 highlightGift(newId);
+                if (voiceEnabled.value) speakGift(name, amount);
+                pushToGuest();
               }
 
               pendingSwiperFocusLatest = true;
@@ -1648,6 +1821,7 @@
 
               await dbService.deleteGift(giftId);
               await loadGifts(currentEvent.value.id);
+              pushToGuest();
 
               modals.gift?.hide();
 
@@ -1720,6 +1894,10 @@
                     const gift = slide.data;
                     const isNew = gift.id === lastAddedId.value;
                     const name = gift.name.length === 2 ? `${gift.name[0]}　${gift.name[1]}` : gift.name;
+                    const giftLabel =
+                      gift.remarkData && gift.remarkData.gift
+                        ? `<div class="gift-gift">${escapeHtml(gift.remarkData.gift)}</div>`
+                        : "";
                     return `
                       <div class="swiper-slide" data-swiper-slide-index="${index}">
                         <div class="gift ${isNew ? "gift--new" : ""}" data-gift-id="${gift.id}">
@@ -1727,6 +1905,7 @@
                           <div class="gift-label vertical-text">${lableText}</div>
                           <div class="gift-amount-chinese vertical-text">${Utils.amountToChinese(gift.amount)}</div>
                           <div class="gift-amount-numeric">¥${Utils.formatPlainAmount(gift.amount)}</div>
+                          ${giftLabel}
                         </div>
                       </div>
                     `;
@@ -1753,6 +1932,11 @@
                 },
                 1400: {
                   slidesPerView: displayCount,
+                },
+              },
+              on: {
+                slideChange() {
+                  pushToGuest();
                 },
               },
             };
@@ -1783,6 +1967,7 @@
             }
 
             swiperRef.value.addEventListener("click", handleSwiperClick);
+            pushToGuest();
           };
 
           const handleSwiperClick = (e) => {
@@ -1852,6 +2037,7 @@
                 fontName: Utils.normalizeFontConfig(settingsForm.value.fontName, defaults.fontName),
                 fontLabel: Utils.normalizeFontConfig(settingsForm.value.fontLabel, defaults.fontLabel),
                 fontAmount: Utils.normalizeFontConfig(settingsForm.value.fontAmount, defaults.fontAmount),
+                guestConfig: Utils.normalizeGuestConfig(settingsForm.value.guestConfig),
               };
 
               settingsForm.value = normalizedSettings;
@@ -1867,10 +2053,12 @@
                 fontLabel: normalizedSettings.fontLabel,
                 fontAmount: normalizedSettings.fontAmount,
                 background: persistBg,
+                guestConfig: normalizedSettings.guestConfig,
               });
 
               await nextTick();
               await initSwiper();
+              pushToGuest();
               if (options.hideModal !== false) {
                 modals.settings?.hide();
               }
@@ -1928,6 +2116,50 @@
             if (input) input.value = "";
           };
 
+          const handleQrUpload = async (e, kind) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            if (!currentEvent.value) return;
+            if (!["qrAlipay", "qrWechat"].includes(kind)) return;
+
+            try {
+              const formData = new FormData();
+              formData.append("file", file);
+              const res = await fetch(API_BASE + "/api/upload/qr", {
+                method: "POST",
+                body: formData,
+              });
+              const json = await res.json().catch(() => ({}));
+              if (!res.ok || json.code !== 0) {
+                alert(json.message || "二维码上传失败");
+                return;
+              }
+              const url = json.data?.url;
+              if (!url) {
+                alert("二维码上传失败");
+                return;
+              }
+              if (!settingsForm.value.guestConfig) {
+                settingsForm.value.guestConfig = Utils.defaultGuestConfig();
+              }
+              settingsForm.value.guestConfig[kind] = url;
+              await saveSettings({ hideModal: false });
+            } catch (error) {
+              console.error("二维码上传失败:", error);
+              alert("二维码上传失败,请重试");
+            }
+          };
+
+          const clearQrImage = async (kind) => {
+            if (!settingsForm.value.guestConfig) {
+              settingsForm.value.guestConfig = Utils.defaultGuestConfig();
+            }
+            settingsForm.value.guestConfig[kind] = "";
+            await saveSettings({ hideModal: false });
+            const input = document.getElementById(kind === "qrAlipay" ? "qrAlipayUpload" : "qrWechatUpload");
+            if (input) input.value = "";
+          };
+
           const loadLocalFonts = async () => {
             try {
               if ("queryLocalFonts" in window) {
@@ -1959,15 +2191,22 @@
               return;
             }
 
-            const dataToExport = gifts.value.map((g, index) => ({
-              序号: index + 1,
-              姓名: g.name,
-              "金额(元)": Number(g.amount || 0),
-              大写金额: Utils.amountToChinese(g.amount),
-              收款方式: g.type,
-              备注: g.remark || "",
-              录入时间: Utils.formatDateTime(g.createdAt),
-            }));
+            const dataToExport = gifts.value.map((g, index) => {
+              const rd = g.remarkData || {};
+              return {
+                序号: index + 1,
+                姓名: g.name,
+                "金额(元)": Number(g.amount || 0),
+                大写金额: Utils.amountToChinese(g.amount),
+                收款方式: g.type,
+                礼品: rd.gift || "",
+                关系: rd.relation || "",
+                电话: rd.phone || "",
+                住址: rd.address || "",
+                备注: rd.custom || g.remark || "",
+                录入时间: Utils.formatDateTime(g.createdAt),
+              };
+            });
 
             dataToExport.push({});
             dataToExport.push({
@@ -1979,6 +2218,25 @@
             const ws = XLSX.utils.json_to_sheet(dataToExport);
             const wb = XLSX.utils.book_new();
             XLSX.utils.book_append_sheet(wb, ws, "礼金记录");
+
+            // 有礼品备注时，附加「礼品清单」工作表
+            const giftRows = gifts.value
+              .filter((g) => g.remarkData && g.remarkData.gift)
+              .map((g, index) => ({
+                序号: index + 1,
+                姓名: g.name,
+                礼品: g.remarkData.gift,
+                关系: g.remarkData.relation || "",
+                电话: g.remarkData.phone || "",
+                住址: g.remarkData.address || "",
+                备注: g.remarkData.custom || "",
+                录入时间: Utils.formatDateTime(g.createdAt),
+              }));
+            if (giftRows.length) {
+              const wsGift = XLSX.utils.json_to_sheet(giftRows);
+              XLSX.utils.book_append_sheet(wb, wsGift, "礼品清单");
+            }
+
             XLSX.writeFile(wb, `${currentEvent.value.name}_礼金导出.xlsx`);
           };
 
@@ -2123,6 +2381,121 @@
             { deep: true }
           );
 
+          // ==================== 副屏（第二显示器）同步 ====================
+          // 副屏与主屏同源（由后端同源托管 guest-screen.html），通过 postMessage 通信
+          const GUEST_SCREEN_URL = "./guest-screen.html";
+
+          const buildGuestPayload = () => {
+            const ev = currentEvent.value;
+            if (!ev) return null;
+            const gc = Utils.normalizeGuestConfig(settingsForm.value.guestConfig);
+            const list = (gifts.value || []).map((g) => ({
+              id: g.id,
+              name: g.name || "",
+              amount: Number(g.amount || 0),
+              type: g.type || "其他",
+              amountChinese: Utils.amountToChinese(g.amount),
+              gift: (g.remarkData && g.remarkData.gift) || "",
+              createdAt: g.createdAt || null,
+            }));
+            return {
+              type: "sync",
+              eventId: ev.id,
+              eventName: ev.name || "",
+              theme: Utils.normalizeTheme(ev.style),
+              label: appBodyClass.value === "theme-solemn" ? "礼金" : "贺礼",
+              gifts: list,
+              newestId: list.length ? list[list.length - 1].id : null,
+              guestConfig: gc,
+              background: settingsForm.value.background || "",
+              totalAmount: stats.value?.totalAmount || 0,
+              totalPeople: stats.value?.totalPeople || 0,
+              font: {
+                name: settingsForm.value.fontName,
+                label: settingsForm.value.fontLabel,
+                amount: settingsForm.value.fontAmount,
+              },
+            };
+          };
+
+          const pushToGuest = () => {
+            if (!guestWindow || guestWindow.closed) {
+              guestWindow = null;
+              return;
+            }
+            const payload = buildGuestPayload();
+            if (!payload) return;
+            try {
+              guestWindow.postMessage(payload, window.location.origin);
+            } catch (e) {
+              console.warn("副屏同步失败:", e);
+            }
+          };
+
+          const openGuestScreen = () => {
+            if (!currentEvent.value) {
+              alert("请先选择一个事项");
+              return;
+            }
+            if (guestWindow && !guestWindow.closed) {
+              try {
+                guestWindow.focus();
+              } catch (e) {}
+              pushToGuest();
+              return;
+            }
+            const w = window.open(
+              GUEST_SCREEN_URL,
+              "giftbook_guest_screen",
+              "width=1280,height=720,menubar=no,toolbar=no,location=no,status=no"
+            );
+            if (!w) {
+              alert("无法打开副屏窗口，请检查浏览器是否拦截了弹窗。");
+              return;
+            }
+            guestWindow = w;
+            const sendInitial = () => pushToGuest();
+            w.addEventListener("load", sendInitial, { once: true });
+            setTimeout(sendInitial, 600);
+          };
+
+          // 副屏加载完成后会发来 guest-ready，主屏据此推送一次全量数据
+          const handleGuestMessage = (e) => {
+            if (e.origin !== window.location.origin) return;
+            if (e.source && e.source !== guestWindow) return;
+            if (e.data && e.data.type === "guest-ready") {
+              pushToGuest();
+            }
+          };
+
+          // ==================== 语音播报 ====================
+          const loadVoicePref = () => {
+            try {
+              voiceEnabled.value = localStorage.getItem("gbl:voiceEnabled") === "1";
+            } catch (e) {
+              voiceEnabled.value = false;
+            }
+          };
+
+          const saveVoicePref = () => {
+            try {
+              localStorage.setItem("gbl:voiceEnabled", voiceEnabled.value ? "1" : "0");
+            } catch (e) {}
+          };
+
+          const speakGift = (name, amount) => {
+            if (!("speechSynthesis" in window) || !name) return;
+            try {
+              window.speechSynthesis.cancel();
+              const u = new SpeechSynthesisUtterance(`${name}，${Utils.amountToChinese(amount)}元`);
+              u.lang = "zh-CN";
+              u.rate = 1;
+              window.speechSynthesis.speak(u);
+            } catch (e) {
+              console.warn("语音播报失败:", e);
+            }
+          };
+
           // ==================== 生命周期 ====================
           onMounted(async () => {
             initModals();
@@ -2145,6 +2518,8 @@
             document.addEventListener("webkitfullscreenchange", handleFullscreenChange);
             window.addEventListener("resize", updatePageSize);
             window.addEventListener("orientationchange", updatePageSize);
+            loadVoicePref();
+            window.addEventListener("message", handleGuestMessage);
           });
 
           onBeforeUnmount(() => {
@@ -2156,6 +2531,13 @@
             document.removeEventListener("webkitfullscreenchange", handleFullscreenChange);
             window.removeEventListener("resize", updatePageSize);
             window.removeEventListener("orientationchange", updatePageSize);
+            window.removeEventListener("message", handleGuestMessage);
+            if (guestWindow && !guestWindow.closed) {
+              try {
+                guestWindow.close();
+              } catch (e) {}
+            }
+            guestWindow = null;
             clearTimeout(highlightTimer);
           });
 
@@ -2174,6 +2556,8 @@
             eventForm,
             giftForm,
             giftDetail,
+            showRemarkFields,
+            voiceEnabled,
             settingsForm,
             localFonts,
 
@@ -2223,7 +2607,12 @@
             saveSettings,
             handleBgUpload,
             clearBgImage,
+            handleQrUpload,
+            clearQrImage,
             loadLocalFonts,
+            hasRemarkData,
+            openGuestScreen,
+            saveVoicePref,
 
             handleShowStats,
 

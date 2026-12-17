@@ -17,7 +17,8 @@ const storage = multer.diskStorage({
   destination: (req, file, cb) => cb(null, uploadDir),
   filename: (req, file, cb) => {
     const ext = path.extname(file.originalname) || '.jpg';
-    const unique = `bg-${Date.now()}-${Math.round(Math.random() * 1e9)}${ext}`;
+    const prefix = req.uploadPrefix || 'file';
+    const unique = `${prefix}-${Date.now()}-${Math.round(Math.random() * 1e9)}${ext}`;
     cb(null, unique);
   },
 });
@@ -31,21 +32,27 @@ const upload = multer({
   },
 });
 
-// POST /api/upload/background  表单字段: file
-router.post(
-  '/background',
-  (req, res, next) => {
+function handleUpload(req, res) {
+  if (!req.file) return fail(res, '未收到文件');
+  const base = config.publicBaseUrl || `${req.protocol}://${req.get('host')}`;
+  const url = `${base}/uploads/${req.file.filename}`;
+  return success(res, { url, filename: req.file.filename });
+}
+
+function withUpload(prefix) {
+  return (req, res, next) => {
+    req.uploadPrefix = prefix;
     upload.single('file')(req, res, (err) => {
       if (err) return fail(res, err.message || '上传失败');
       next();
     });
-  },
-  asyncHandler(async (req, res) => {
-    if (!req.file) return fail(res, '未收到文件');
-    const base = config.publicBaseUrl || `${req.protocol}://${req.get('host')}`;
-    const url = `${base}/uploads/${req.file.filename}`;
-    return success(res, { url, filename: req.file.filename });
-  })
-);
+  };
+}
+
+// POST /api/upload/background  表单字段: file  （礼簿背景图）
+router.post('/background', withUpload('bg'), asyncHandler(handleUpload));
+
+// POST /api/upload/qr  表单字段: file  （副屏收款二维码）
+router.post('/qr', withUpload('qr'), asyncHandler(handleUpload));
 
 module.exports = router;

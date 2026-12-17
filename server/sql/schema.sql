@@ -20,21 +20,22 @@ CREATE TABLE IF NOT EXISTS events (
 
 -- 礼金记录
 CREATE TABLE IF NOT EXISTS gifts (
-  id         BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  event_id   BIGINT UNSIGNED NOT NULL,
-  name       VARCHAR(100)    NOT NULL,
-  amount     DECIMAL(12,2)   NOT NULL,
-  type       VARCHAR(16)     NOT NULL DEFAULT '现金',
-  remark     VARCHAR(255)    NOT NULL DEFAULT '',
-  created_at DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  event_id    BIGINT UNSIGNED NOT NULL,
+  name        VARCHAR(100)    NOT NULL,
+  amount      DECIMAL(12,2)   NOT NULL,
+  type        VARCHAR(16)     NOT NULL DEFAULT '现金',
+  remark      VARCHAR(255)    NOT NULL DEFAULT '',
+  remark_data JSON            DEFAULT NULL,
+  created_at  DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at  DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   KEY idx_event_id (event_id),
   CONSTRAINT fk_gifts_event FOREIGN KEY (event_id)
     REFERENCES events (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- 事项设置（字体 / 展示数量 / 背景图 URL）
+-- 事项设置（字体 / 展示数量 / 背景图 URL / 副屏配置）
 CREATE TABLE IF NOT EXISTS settings (
   event_id      BIGINT UNSIGNED NOT NULL,
   display_count TINYINT UNSIGNED NOT NULL DEFAULT 12,
@@ -42,8 +43,13 @@ CREATE TABLE IF NOT EXISTS settings (
   font_label    JSON            NOT NULL,
   font_amount   JSON            NOT NULL,
   background    VARCHAR(255)    DEFAULT NULL,
+  guest_config  JSON            DEFAULT NULL,
   updated_at    DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (event_id),
   CONSTRAINT fk_settings_event FOREIGN KEY (event_id)
     REFERENCES events (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 已部署的旧库升级（若表已存在，手动执行以下语句补列）：
+-- ALTER TABLE gifts ADD COLUMN remark_data JSON DEFAULT NULL AFTER remark;
+-- ALTER TABLE settings ADD COLUMN guest_config JSON DEFAULT NULL AFTER background;

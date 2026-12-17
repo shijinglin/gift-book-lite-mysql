@@ -36,7 +36,12 @@ app.get('/api/health', (req, res) =>
 app.use('/api/events', eventsRouter); // /api/events, /api/events/:id
 app.use('/api', giftsRouter); // /api/events/:id/gifts, /api/gifts, /api/gifts/:id
 app.use('/api', settingsRouter); // /api/events/:id/settings
-app.use('/api/upload', uploadRouter); // /api/upload/background
+app.use('/api/upload', uploadRouter); // /api/upload/background, /api/upload/qr
+
+// 副屏页面（与主屏同源托管，供主屏 window.open 打开并通过 postMessage 通信）
+app.get('/guest-screen.html', (req, res) => {
+  res.sendFile(path.join(FRONTEND_DIR, 'guest-screen.html'));
+});
 
 // 前端单页回退：非 /api、非 /uploads、非 /dist 的 GET 请求一律返回 index.html
 app.use((req, res, next) => {

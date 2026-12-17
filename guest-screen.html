@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>礼金副屏</title>
+    <link href="./dist/css/bootstrap.min.css" rel="stylesheet" />
+    <link href="./dist/css/bootstrap-icons.min.css" rel="stylesheet" />
+    <script src="./dist/js/vue.global.min.js"></script>
+    <style>
+      :root {
+        --gs-bg: #fff5f5;
+        --gs-card: #ffffff;
+        --gs-accent: #c0392b;
+        --gs-text: #333333;
+        --gs-muted: #888888;
+      }
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+      }
+      body {
+        background: var(--gs-bg);
+        color: var(--gs-text);
+        font-family: "KaiTi", "STKaiti", "Noto Sans SC", "Segoe UI", sans-serif;
+        overflow: hidden;
+      }
+      body.theme-solemn {
+        --gs-bg: #f4f4f2;
+        --gs-accent: #374151;
+        --gs-text: #1f2937;
+      }
+      #app {
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+      }
+      .gs-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 14px 28px;
+        background: var(--gs-card);
+        border-bottom: 2px solid var(--gs-accent);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+      }
+      .gs-title {
+        font-size: 28px;
+        font-weight: 700;
+        color: var(--gs-accent);
+      }
+      .gs-summary {
+        font-size: 16px;
+        color: var(--gs-text);
+      }
+      .gs-summary b {
+        color: var(--gs-accent);
+        font-size: 20px;
+      }
+      .gs-actions {
+        position: absolute;
+        top: 12px;
+        right: 16px;
+        z-index: 10;
+      }
+      .gs-main {
+        flex: 1;
+        overflow-y: auto;
+        padding: 18px 24px;
+      }
+      .gs-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+        gap: 14px;
+      }
+      .gs-card {
+        background: var(--gs-card);
+        border: 1px solid rgba(0, 0, 0, 0.08);
+        border-radius: 10px;
+        padding: 14px 12px;
+        text-align: center;
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
+        transition: transform 0.15s ease;
+      }
+      .gs-card:hover {
+        transform: translateY(-2px);
+      }
+      .gs-card.is-newest {
+        border: 2px solid var(--gs-accent);
+        box-shadow: 0 0 0 3px rgba(192, 57, 43, 0.15);
+      }
+      .gs-card-name {
+        font-size: 22px;
+        font-weight: 700;
+        color: var(--gs-text);
+        margin-bottom: 4px;
+        word-break: break-all;
+      }
+      .gs-card-label {
+        font-size: 13px;
+        color: var(--gs-accent);
+        margin-bottom: 4px;
+      }
+      .gs-card-cn {
+        font-size: 17px;
+        font-weight: 700;
+        color: var(--gs-accent);
+        margin-bottom: 2px;
+      }
+      .gs-card-num {
+        font-size: 13px;
+        color: var(--gs-muted);
+      }
+      .gs-card-type {
+        display: inline-block;
+        margin-top: 6px;
+        font-size: 12px;
+        color: var(--gs-muted);
+        border: 1px solid #ddd;
+        border-radius: 999px;
+        padding: 1px 8px;
+      }
+      .gs-card-gift {
+        margin-top: 6px;
+        font-size: 13px;
+        color: var(--gs-accent);
+        word-break: break-all;
+      }
+      .gs-footer {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 40px;
+        padding: 12px 20px;
+        background: var(--gs-card);
+        border-top: 2px solid var(--gs-accent);
+        flex-wrap: wrap;
+      }
+      .gs-qr {
+        text-align: center;
+      }
+      .gs-qr img {
+        width: 84px;
+        height: 84px;
+        object-fit: cover;
+        border: 1px solid #ddd;
+        border-radius: 6px;
+      }
+      .gs-qr span {
+        display: block;
+        margin-top: 4px;
+        font-size: 12px;
+        color: var(--gs-muted);
+      }
+      .gs-custom-text {
+        max-width: 40%;
+        font-size: 18px;
+        color: var(--gs-text);
+        text-align: center;
+      }
+      .gs-empty {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--gs-muted);
+        font-size: 18px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <div class="gs-actions">
+        <button class="btn btn-sm btn-outline-secondary" @click="toggleFullscreen">
+          <i class="bi bi-arrows-fullscreen"></i> 全屏
+        </button>
+      </div>
+
+      <div class="gs-header" v-if="data">
+        <div class="gs-title">{{ data.eventName || "电子礼簿" }}</div>
+        <div class="gs-summary">
+          共 <b>{{ data.totalPeople }}</b> 人 · 合计 <b>¥{{ formatAmount(data.totalAmount) }}</b>
+        </div>
+      </div>
+
+      <div class="gs-main" v-if="data">
+        <div v-if="gifts.length" class="gs-grid">
+          <div
+            v-for="g in gifts"
+            :key="g.id"
+            class="gs-card"
+            :class="{ 'is-newest': g.id === data.newestId }"
+          >
+            <div class="gs-card-name">{{ displayName(g) }}</div>
+            <div class="gs-card-label">{{ data.label }}</div>
+            <div class="gs-card-cn">{{ g.amountChinese }}</div>
+            <div class="gs-card-num">¥{{ formatAmount(g.amount) }}</div>
+            <div class="gs-card-type">{{ g.type }}</div>
+            <div v-if="g.gift" class="gs-card-gift">🎁 {{ g.gift }}</div>
+          </div>
+        </div>
+        <div v-else class="gs-empty">暂无礼金记录</div>
+      </div>
+      <div v-else class="gs-empty">
+        等待主屏数据…<br /><small>请在主屏「操作 → 开启副屏」</small>
+      </div>
+
+      <div class="gs-footer" v-if="data && (data.guestConfig.qrAlipay || data.guestConfig.qrWechat || data.guestConfig.guestText)">
+        <div v-if="data.guestConfig.qrAlipay" class="gs-qr">
+          <img :src="data.guestConfig.qrAlipay" alt="支付宝收款码" />
+          <span>支付宝</span>
+        </div>
+        <div v-if="data.guestConfig.guestText" class="gs-custom-text">{{ data.guestConfig.guestText }}</div>
+        <div v-if="data.guestConfig.qrWechat" class="gs-qr">
+          <img :src="data.guestConfig.qrWechat" alt="微信收款码" />
+          <span>微信</span>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const { createApp, ref, computed, onMounted } = Vue;
+
+      createApp({
+        setup() {
+          const data = ref(null);
+
+          const gifts = computed(() => data.value?.gifts || []);
+
+          const formatAmount = (n) => {
+            const v = Number(n || 0);
+            return v.toLocaleString("zh-CN", { maximumFractionDigits: 2 });
+          };
+
+          const displayName = (g) => {
+            const name = (g && g.name) || "";
+            if (!data.value?.guestConfig?.hidePrivacy) return name;
+            if (g.id === data.value.newestId) return name;
+            if (name.length <= 1) return name;
+            return name.charAt(0) + "*".repeat(name.length - 1);
+          };
+
+          const applyTheme = () => {
+            const theme = data.value?.theme === "solemn" ? "solemn" : "festive";
+            document.body.classList.toggle("theme-solemn", theme === "solemn");
+          };
+
+          const handleMessage = (e) => {
+            // 仅接受同源主屏推送
+            if (e.origin !== window.location.origin) return;
+            if (!e.data || e.data.type !== "sync") return;
+            data.value = e.data;
+            applyTheme();
+          };
+
+          const notifyReady = () => {
+            if (!window.opener) return;
+            try {
+              window.opener.postMessage({ type: "guest-ready" }, window.location.origin);
+            } catch (err) {
+              console.warn("通知主屏失败:", err);
+            }
+          };
+
+          const toggleFullscreen = () => {
+            if (!document.fullscreenElement) {
+              document.documentElement.requestFullscreen?.().catch(() => {});
+            } else {
+              document.exitFullscreen?.().catch(() => {});
+            }
+          };
+
+          onMounted(() => {
+            window.addEventListener("message", handleMessage);
+            notifyReady();
+            // 兜底：若主屏尚未推送，稍后再请求一次
+            setTimeout(() => {
+              if (!data.value) notifyReady();
+            }, 1500);
+          });
+
+          return { data, gifts, formatAmount, displayName, toggleFullscreen };
+        },
+      }).mount("#app");
+    </script>
+  </body>
+</html>

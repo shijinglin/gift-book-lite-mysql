@@ -1,5 +1,20 @@
 // 数据库行 -> 前端约定的对象（驼峰字段、时间转 ISO 字符串）
 
+// mysql2 对 JSON 列通常已自动解析为对象；兼容字符串与 null 的情况
+function parseJson(value, fallback) {
+  if (value == null) return fallback;
+  if (typeof value === 'object' && !Array.isArray(value)) return value;
+  if (typeof value === 'string') {
+    try {
+      const parsed = JSON.parse(value);
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : fallback;
+    } catch {
+      return fallback;
+    }
+  }
+  return fallback;
+}
+
 function toISO(value) {
   if (!value) return null;
   const d = value instanceof Date ? value : new Date(value);
@@ -27,6 +42,7 @@ function mapGift(row) {
     amount: Number(row.amount) || 0,
     type: row.type,
     remark: row.remark || '',
+    remarkData: parseJson(row.remark_data, {}),
     createdAt: toISO(row.created_at),
     updatedAt: toISO(row.updated_at),
   };
@@ -41,6 +57,7 @@ function mapSettings(row) {
     fontLabel: row.font_label,
     fontAmount: row.font_amount,
     background: row.background || null,
+    guestConfig: parseJson(row.guest_config, {}),
   };
 }
 

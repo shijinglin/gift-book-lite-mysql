@@ -5,11 +5,9 @@
 > 本仓库 fork 自 [jingguanzhang/gift-book-lite](https://github.com/jingguanzhang/gift-book-lite)（后者基于 [jingguanzhang/gift-book](https://github.com/jingguanzhang/gift-book) 的二开商用版，并增加了小程序功能）。
 > 本分支在保留 `gift-book-lite` 原有功能的基础上，把数据存储从浏览器本地 **IndexedDB** 改为 **MySQL**：新增 `server/` 后端服务，Web 端与微信小程序通过同一套 REST API 读写中心库，实现数据集中存储、跨设备共享。
 
-> ⚠️ **功能边界（与原版 gift-book 的差异）**：`gift-book-lite` 是精简版，相比原版 [gift-book](https://github.com/jingguanzhang/gift-book) 已有功能裁剪。**本项目目前仅支持礼金（现金 / 转账）登记**，暂不包含：
-> - **物品登记**：原版支持的实物礼品（如烟、酒、日用品等）登记与管理；
-> - **副屏展示**：原版的副屏（第二屏幕）投屏展示功能。
->
-> 上述两项已列入「八、将来扩展方向建议」，如需可参考原版实现自行扩展。
+> ✅ **与原版 gift-book 的功能对齐**：本分支在 `gift-book-lite` 基础上，已补齐原版的两项能力：
+> - **物品 / 礼品登记**：礼金记录支持结构化备注（礼品 / 关系 / 电话 / 住址 / 自定义），礼簿卡片与导出均可展示，Excel 额外生成「礼品清单」工作表；
+> - **副屏展示**：主屏一键开启副屏窗口（`guest-screen.html`），通过同源 `postMessage` 实时同步礼金列表、事项信息、收款二维码与自定义文字，支持隐私脱敏与全屏。
 
 ---
 
@@ -105,15 +103,33 @@ CREATE TABLE settings (
 
 > `session`（`lastEventId` / `currentPasswordHash`）属于单端会话状态，无需上云，保留在客户端（`localStorage` / `wx.setStorageSync`）即可，不建表。
 
-### 1.5 数据模型
+### 1.5 增量迁移（已部署的旧库）
+
+`schema.sql` 的建表语句已包含以下新列，**全新部署无需额外操作**。若数据库为此前已部署、缺少新列的旧库，请手动执行：
+
+```sql
+USE app_giftbook;
+
+-- 礼金结构化备注（礼品 / 关系 / 电话 / 住址 / 自定义）
+ALTER TABLE gifts
+  ADD COLUMN remark_data JSON DEFAULT NULL AFTER remark;
+
+-- 副屏配置（隐私开关 / 收款二维码 / 自定义文字 / 布局）
+ALTER TABLE settings
+  ADD COLUMN guest_config JSON DEFAULT NULL AFTER background;
+```
+
+> 两列均允许 `NULL` / 默认空，旧数据不受影响；列缺失时旧记录的 `remarkData` / `guestConfig` 会在前端回退为默认值。
+
+### 1.6 数据模型
 
 数据库 `app_giftbook`（字符集 `utf8mb4`）共 3 张表：
 
 | 表 | 主键 | 索引 / 外键 | 字段 |
 |----|------|------------|------|
 | `events` | `id`（自增） | — | `name`, `password_hash`（SHA-256 hex）, `style`（festive / solemn）, `created_at`, `updated_at` |
-| `gifts` | `id`（自增） | `event_id` 索引；外键 → `events(id)` ON DELETE CASCADE | `event_id`, `name`, `amount`（DECIMAL）, `type`, `remark`, `created_at`, `updated_at` |
-| `settings` | `event_id`（主键） | 外键 → `events(id)` ON DELETE CASCADE | `display_count`, `font_name`（JSON）, `font_label`（JSON）, `font_amount`（JSON）, `background`（背景图 URL）, `updated_at` |
+| `gifts` | `id`（自增） | `event_id` 索引；外键 → `events(id)` ON DELETE CASCADE | `event_id`, `name`, `amount`（DECIMAL）, `type`, `remark`, `remark_data`（JSON，结构化礼品备注）, `created_at`, `updated_at` |
+| `settings` | `event_id`（主键） | 外键 → `events(id)` ON DELETE CASCADE | `display_count`, `font_name`（JSON）, `font_label`（JSON）, `font_amount`（JSON）, `background`（背景图 URL）, `guest_config`（JSON，副屏配置）, `updated_at` |
 
 > 后端通过 `mappers.js` 把下划线列映射为前端驼峰字段（`passwordHash` / `eventId` / `createdAt` 等），时间转 ISO 字符串，`amount` 转 Number。
 
@@ -160,17 +176,25 @@ gift-book-lite-mysql/
   - 会话自动重连：记录上次进入的事项与密码哈希，刷新后自动解锁（可通过“切换事项”登出清除）。
 
 - **礼金记录**
-  - 录入字段：姓名、金额、收款方式（现金 / 微信 / 支付宝 / 其他）、备注、录入时间。
+  - 录入字段：姓名、金额、收款方式（现金 / 微信 / 支付宝 / 其他）、结构化备注（礼品 / 关系 / 电话 / 住址 / 自定义）、录入时间。
   - 金额自动转 **中文大写**（壹贰叁…元角分），用于礼簿展示与导出。
   - 支持新增、编辑、查看详情、删除；新增 / 编辑后列表自动刷新并高亮最新记录。
-  - 校验：姓名非空、金额必须为正数。
+  - 校验：姓名非空、金额必须为正数；新增时若已存在「同名 + 同金额」记录会弹确认，避免重复录入。
+  - 新增成功后可选 **语音播报**（Web Speech API，朗读姓名与中文大写金额），开关在「礼簿设置 → 录入提示」，偏好存本地。
 
 - **礼簿展示**
   - 基于 **Swiper 虚拟长列表** 渲染竖排礼簿卡片，性能适应大量记录。
-  - 卡片竖排显示：姓名 / 贺礼(或礼金) / 中文大写金额 / 数字金额。
+  - 卡片竖排显示：姓名 / 贺礼(或礼金) / 中文大写金额 / 数字金额；登记了「礼品」的记录会在卡片上显示礼品名称徽标。
   - 单屏展示列数可配置（1–24），按断点（640 / 1024 / 1400）自适应。
   - 占位卡片点击可快速新增礼金；数据卡片点击查看详情。
   - 一键 **全屏** 展示，适合大屏 / 现场投屏。
+
+- **副屏展示（第二屏幕）**
+  - 主屏「操作 → 开启副屏」打开 `guest-screen.html` 窗口（与主屏同源，由后端托管）。
+  - 主屏通过 `postMessage` 实时同步：礼金增删改、翻页、事项切换、设置变更都会推送到副屏。
+  - 副屏展示事项标题、礼金卡片网格（姓名 / 标签 / 大写金额 / 数字金额 / 收款方式 / 礼品）、合计人数与金额、收款二维码、自定义文字。
+  - 隐私模式：仅最新一条记录显示全名，其余姓名脱敏（保留首字）。
+  - 副屏右上角一键全屏，适配现场大屏 / 投影。
 
 - **筛选与排序**
   - 顶部搜索框按姓名模糊搜索。
@@ -183,7 +207,7 @@ gift-book-lite-mysql/
   - 统计弹窗内支持按姓名 / 备注二次搜索与按收款方式筛选，并展示筛选后的汇总。
 
 - **导出**
-  - 导出 **Excel**（`.xlsx`，含序号、姓名、金额、大写金额、收款方式、备注、录入时间及总计行）—— 基于 SheetJS。
+  - 导出 **Excel**（`.xlsx`，主表含序号、姓名、金额、大写金额、收款方式、礼品、关系、电话、住址、备注、录入时间及总计行；存在礼品备注时自动附加「礼品清单」工作表）—— 基于 SheetJS。
   - 导出 **PDF**（按当前主题 / 字体 / 背景 / 单屏数量分页排版）—— 基于 jsPDF + html2canvas，逻辑封装于 `dist/js/GiftListPDF.js`。
 
 - **礼簿设置**
@@ -191,6 +215,8 @@ gift-book-lite-mysql/
   - 字体设置：姓名字体 / 标签字体 / 金额字体，支持字体族、字号（14–96px）、颜色；支持通过 **Font Access API** 读取本地字体列表。
   - 单屏展示数量（1–24）。
   - 所有设置按事项独立保存。
+  - **副屏配置**：上传支付宝 / 微信收款二维码（存服务器，URL 持久化到 MySQL），填写副屏底部自定义文字，开启隐私模式（副屏仅最新一条显示全名，其余姓名脱敏）。
+  - **录入提示**：语音播报开关，偏好本地存储。
 
 - **安全与体验**
   - 禁用右键菜单、禁用 F12 / Ctrl+Shift+I 等开发者工具快捷键。
@@ -403,8 +429,8 @@ docker compose -f docker-compose.prod.yml restart      # 重启
 
 以下为后续可考虑的演进方向（当前未实现，供规划参考）：
 
-1. **物品登记**：补齐原版 gift-book 的实物礼品（烟、酒、日用品等）登记与管理，与礼金并列展示、统计与导出。
-2. **副屏展示**：补齐原版的副屏（第二屏幕）投屏展示功能，适配大屏 / 现场场景。
+1. ~~**物品登记**~~ ✅ 已实现：结构化礼品备注（礼品 / 关系 / 电话 / 住址 / 自定义）+ Excel「礼品清单」工作表。
+2. ~~**副屏展示**~~ ✅ 已实现：`guest-screen.html` 副屏 + 同源 `postMessage` 实时同步，支持隐私脱敏与全屏。
 3. **用户体系与多租户**：引入登录鉴权（账号 / 微信授权），事项归属到用户，支持多用户隔离与协作——商用多客户场景的关键前提。
 4. **密码哈希后端化**：从前端 SHA-256 透传升级为后端 `bcrypt` / `argon2` 加盐哈希，提升抗彩虹表与暴力破解能力。
 5. **背景图迁对象存储**：把上传文件从宿主机卷迁移到 OSS / COS / 七牛等对象存储，便于水平扩展与 CDN 加速。
