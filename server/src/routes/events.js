@@ -3,6 +3,7 @@ const pool = require('../db');
 const { success, fail } = require('../utils/response');
 const asyncHandler = require('../utils/asyncHandler');
 const { mapEvent } = require('../utils/mappers');
+const { requireAuth, issueToken } = require('../utils/auth');
 
 const router = express.Router();
 
@@ -28,6 +29,21 @@ router.get(
   })
 );
 
+// POST /api/events/:id/verify  { passwordHash } -> 校验管理密码，成功后签发访问 token
+router.post(
+  '/:id/verify',
+  asyncHandler(async (req, res) => {
+    const { passwordHash } = req.body || {};
+    const [[row]] = await pool.query('SELECT password_hash FROM events WHERE id = ?', [
+      req.params.id,
+    ]);
+    if (!row) return fail(res, '事项不存在', 404, 404);
+    if (!passwordHash || passwordHash !== row.password_hash) return fail(res, '密码错误');
+    const { token, expireAt } = issueToken(Number(req.params.id));
+    return success(res, { token, expireAt });
+  })
+);
+
 // POST /api/events  { name, passwordHash, style }
 router.post(
   '/',
@@ -48,6 +64,7 @@ router.post(
 // PUT /api/events/:id
 router.put(
   '/:id',
+  requireAuth('params.id'),
   asyncHandler(async (req, res) => {
     const { name, passwordHash, style } = req.body || {};
     const [[row]] = await pool.query('SELECT * FROM events WHERE id = ?', [req.params.id]);
@@ -72,6 +89,7 @@ router.put(
 // DELETE /api/events/:id  (gifts / settings 通过外键 ON DELETE CASCADE 自动清理)
 router.delete(
   '/:id',
+  requireAuth('params.id'),
   asyncHandler(async (req, res) => {
     const [result] = await pool.query('DELETE FROM events WHERE id = ?', [req.params.id]);
     if (result.affectedRows === 0) return fail(res, '事项不存在', 404, 404);

@@ -9,9 +9,10 @@
     <script src="./dist/js/vue.global.min.js"></script>
     <style>
       :root {
-        --gs-bg: #fff5f5;
+        --gs-bg: #ffe8ea;
         --gs-card: #ffffff;
-        --gs-accent: #c0392b;
+        --gs-accent: #c00;
+        --gs-accent-rgb: 192, 0, 0;
         --gs-text: #333333;
         --gs-muted: #888888;
       }
@@ -26,9 +27,18 @@
         font-family: "KaiTi", "STKaiti", "Noto Sans SC", "Segoe UI", sans-serif;
         overflow: hidden;
       }
+      /* 喜庆红（与主屏 theme-festive 一致） */
+      body.theme-festive {
+        --gs-bg: #ffe8ea;
+        --gs-accent: #c00;
+        --gs-accent-rgb: 192, 0, 0;
+        --gs-text: #333333;
+      }
+      /* 肃穆灰（与主屏 theme-solemn 一致） */
       body.theme-solemn {
-        --gs-bg: #f4f4f2;
+        --gs-bg: #f3f4f6;
         --gs-accent: #374151;
+        --gs-accent-rgb: 55, 65, 81;
         --gs-text: #1f2937;
       }
       #app {
@@ -88,7 +98,7 @@
       }
       .gs-card.is-newest {
         border: 2px solid var(--gs-accent);
-        box-shadow: 0 0 0 3px rgba(192, 57, 43, 0.15);
+        box-shadow: 0 0 0 3px rgba(var(--gs-accent-rgb), 0.15);
       }
       .gs-card-name {
         font-size: 22px;
@@ -159,6 +169,47 @@
         color: var(--gs-text);
         text-align: center;
       }
+      .gs-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 17px;
+        background: var(--gs-card);
+      }
+      .gs-table thead th {
+        background: var(--gs-accent);
+        color: #fff;
+        padding: 11px 14px;
+        text-align: left;
+        position: sticky;
+        top: 0;
+        z-index: 2;
+      }
+      .gs-table tbody td {
+        padding: 11px 14px;
+        border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+      }
+      .gs-table tbody tr:nth-child(even) {
+        background: rgba(0, 0, 0, 0.025);
+      }
+      .gs-table tbody tr.is-newest {
+        background: rgba(var(--gs-accent-rgb), 0.1);
+        font-weight: 600;
+      }
+      .gs-table tfoot td {
+        padding: 11px 14px;
+        border-top: 2px solid var(--gs-accent);
+        font-weight: 700;
+        color: var(--gs-accent);
+      }
+      .gs-td-name {
+        font-weight: 600;
+        font-size: 19px;
+      }
+      .gs-gift-badge {
+        display: inline-block;
+        font-size: 14px;
+        color: var(--gs-accent);
+      }
       .gs-empty {
         flex: 1;
         display: flex;
@@ -166,6 +217,7 @@
         justify-content: center;
         color: var(--gs-muted);
         font-size: 18px;
+        text-align: center;
       }
     </style>
   </head>
@@ -185,25 +237,66 @@
       </div>
 
       <div class="gs-main" v-if="data">
-        <div v-if="gifts.length" class="gs-grid">
-          <div
-            v-for="g in gifts"
-            :key="g.id"
-            class="gs-card"
-            :class="{ 'is-newest': g.id === data.newestId }"
-          >
-            <div class="gs-card-name">{{ displayName(g) }}</div>
-            <div class="gs-card-label">{{ data.label }}</div>
-            <div class="gs-card-cn">{{ g.amountChinese }}</div>
-            <div class="gs-card-num">¥{{ formatAmount(g.amount) }}</div>
-            <div class="gs-card-type">{{ g.type }}</div>
-            <div v-if="g.gift" class="gs-card-gift">🎁 {{ g.gift }}</div>
-          </div>
+        <div v-if="visibleGifts.length" class="table-responsive">
+          <table class="gs-table align-middle">
+            <thead>
+              <tr>
+                <th style="width: 60px">序号</th>
+                <th>姓名</th>
+                <th style="width: 180px">{{ data.label }}（大写）</th>
+                <th style="width: 120px">金额</th>
+                <th style="width: 110px">收款方式</th>
+                <th>礼品 / 备注</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="(g, i) in visibleGifts"
+                :key="g.id"
+                :class="{ 'is-newest': g.id === data.newestId }"
+              >
+                <td>{{ i + 1 }}</td>
+                <td class="gs-td-name">{{ displayName(g) }}</td>
+                <td>{{ g.amountChinese }}</td>
+                <td>¥{{ formatAmount(g.amount) }}</td>
+                <td>{{ g.type }}</td>
+                <td>
+                  <span v-if="g.gift" class="gs-gift-badge">🎁 {{ g.gift }}</span>
+                  <span v-else class="text-muted">—</span>
+                </td>
+              </tr>
+            </tbody>
+            <tfoot>
+              <tr>
+                <td colspan="2">最近 {{ visibleGifts.length }} 条合计</td>
+                <td colspan="2">¥{{ formatAmount(visibleTotal) }}</td>
+                <td colspan="2">共 {{ data.totalPeople }} 人 · 总计 ¥{{ formatAmount(data.totalAmount) }}</td>
+              </tr>
+            </tfoot>
+          </table>
         </div>
         <div v-else class="gs-empty">暂无礼金记录</div>
       </div>
       <div v-else class="gs-empty">
-        等待主屏数据…<br /><small>请在主屏「操作 → 开启副屏」</small>
+        <template v-if="loading">正在加载数据…</template>
+        <template v-else-if="events.length">
+          <div style="text-align:center">
+            <div style="margin-bottom:16px;font-size:20px;color:var(--gs-accent)">请选择要展示的事项</div>
+            <div style="display:flex;flex-direction:column;gap:10px;align-items:center">
+              <button
+                v-for="ev in events"
+                :key="ev.id"
+                class="btn btn-outline-primary"
+                style="min-width:220px"
+                @click="selectEvent(ev.id)"
+              >{{ ev.name }}</button>
+            </div>
+          </div>
+        </template>
+        <template v-else-if="apiError">{{ apiError }}<br /><small>请刷新页面重试</small></template>
+        <template v-else>
+          等待主屏数据…<br /><small>请在主屏「操作 → 开启副屏」，或刷新页面</small>
+        </template>
       </div>
 
       <div class="gs-footer" v-if="data && (data.guestConfig.qrAlipay || data.guestConfig.qrWechat || data.guestConfig.guestText)">
@@ -222,11 +315,88 @@
     <script>
       const { createApp, ref, computed, onMounted } = Vue;
 
+      // —— 与主屏 Utils 保持一致的工具函数（副屏自拉数据时需要）——
+      const amountToChinese = (n) => {
+        if (typeof n !== "number" && typeof n !== "string") return "";
+        n = parseFloat(n);
+        if (isNaN(n) || n === null) return "";
+        if (n === 0) return "零";
+        const unit = "京亿万仟佰拾兆万仟佰拾亿仟佰拾万仟佰拾元角分";
+        let str = "";
+        let s = n.toString();
+        if (s.indexOf(".") > -1) {
+          s = (n * 100).toFixed(0);
+        } else {
+          s += "00";
+        }
+        if (s.length > unit.length) return "金额过大";
+        const unitSubstr = unit.substr(unit.length - s.length);
+        for (let i = 0; i < s.length; i++) {
+          str += "零壹贰叁肆伍陆柒捌玖".charAt(s.charAt(i)) + unitSubstr.charAt(i);
+        }
+        return str
+          .replace(/零(仟|佰|拾|角)/g, "零")
+          .replace(/(零)+/g, "零")
+          .replace(/零(兆|万|亿|元)/g, "$1")
+          .replace(/(兆|亿)万/g, "$1")
+          .replace(/(京|兆)亿/g, "$1")
+          .replace(/(京)兆/g, "$1")
+          .replace(/(亿)万/g, "$1")
+          .replace(/(京|兆|亿|仟|佰|拾)(万?)(.)/g, "$1$2$3")
+          .replace(/零元/g, "元")
+          .replace(/零分/g, "")
+          .replace(/零角/g, "零")
+          .replace(/元$/g, "元")
+          .replace(/角$/g, "角");
+      };
+      const normalizeTheme = (style) =>
+        style === "solemn" || style === "gray" ? "solemn" : "festive";
+      const defaultGuestConfig = () => ({
+        hidePrivacy: false,
+        qrAlipay: "",
+        qrWechat: "",
+        guestText: "",
+        layout: "default",
+      });
+      const normalizeGuestConfig = (config) => {
+        const def = defaultGuestConfig();
+        const src = config && typeof config === "object" ? config : {};
+        return {
+          hidePrivacy: !!src.hidePrivacy,
+          qrAlipay: typeof src.qrAlipay === "string" ? src.qrAlipay : "",
+          qrWechat: typeof src.qrWechat === "string" ? src.qrWechat : "",
+          guestText: typeof src.guestText === "string" ? src.guestText : "",
+          layout: ["default", "card", "list"].includes(src.layout) ? src.layout : "default",
+        };
+      };
+
+      const getQueryEventId = () => {
+        const params = new URLSearchParams(window.location.search);
+        const id = params.get("eventId");
+        return id ? Number(id) : null;
+      };
+
       createApp({
         setup() {
           const data = ref(null);
+          const loading = ref(false);
+          const apiError = ref("");
+          const events = ref([]);
 
-          const gifts = computed(() => data.value?.gifts || []);
+          // 副屏只展示最后 12 条记录，最新的排在最上面
+          const visibleGifts = computed(() => {
+            const list = data.value?.gifts || [];
+            return list.slice(-12).reverse();
+          });
+          // 最近 12 条的合计
+          const visibleTotal = computed(() =>
+            visibleGifts.value.reduce((s, g) => s + Number(g.amount || 0), 0)
+          );
+          // 脱敏基准：以最后一条（最新）记录的姓名为准，同姓的所有记录都不脱敏
+          const newestName = computed(() => {
+            const list = data.value?.gifts || [];
+            return list.length ? list[list.length - 1].name : "";
+          });
 
           const formatAmount = (n) => {
             const v = Number(n || 0);
@@ -236,21 +406,110 @@
           const displayName = (g) => {
             const name = (g && g.name) || "";
             if (!data.value?.guestConfig?.hidePrivacy) return name;
-            if (g.id === data.value.newestId) return name;
+            if (newestName.value && name === newestName.value) return name;
             if (name.length <= 1) return name;
             return name.charAt(0) + "*".repeat(name.length - 1);
           };
 
           const applyTheme = () => {
             const theme = data.value?.theme === "solemn" ? "solemn" : "festive";
+            document.body.classList.toggle("theme-festive", theme === "festive");
             document.body.classList.toggle("theme-solemn", theme === "solemn");
           };
 
+          // 凭 eventId 直接从后端拉取数据渲染——不再干等主屏 postMessage，
+          // 即使 opener 丢失（直接访问 URL / 刷新副屏）也能正常显示
+          const fetchFromApi = async (eventId) => {
+            loading.value = true;
+            apiError.value = "";
+            // 鉴权：主屏未验证密码则 localStorage 无 token，副屏不能查看数据
+            const token = localStorage.getItem(`gbl:auth:${eventId}`);
+            if (!token) {
+              apiError.value = "未授权：请先在主屏输入管理密码验证后，再开启副屏查看";
+              loading.value = false;
+              return;
+            }
+            const headers = { "x-auth-token": token };
+            try {
+              const [evRes, giftsRes, setRes] = await Promise.all([
+                fetch(`/api/events/${eventId}`, { headers }),
+                fetch(`/api/events/${eventId}/gifts`, { headers }),
+                fetch(`/api/events/${eventId}/settings`, { headers }),
+              ]);
+              if (giftsRes.status === 401 || setRes.status === 401) {
+                throw new Error("授权已过期，请在主屏重新验证管理密码");
+              }
+              const evJson = await evRes.json();
+              const giftsJson = await giftsRes.json();
+              const setJson = await setRes.json();
+              if (evJson.code !== 0 || !evJson.data)
+                throw new Error(evJson.message || "事项不存在");
+              const ev = evJson.data;
+              const list = (giftsJson.data || []).map((g) => ({
+                id: g.id,
+                name: g.name || "",
+                amount: Number(g.amount || 0),
+                type: g.type || "其他",
+                amountChinese: amountToChinese(g.amount),
+                gift: (g.remarkData && g.remarkData.gift) || "",
+                createdAt: g.createdAt || null,
+              }));
+              const settings = setJson.data || {};
+              const theme = normalizeTheme(ev.style);
+              data.value = {
+                type: "sync",
+                eventId: ev.id,
+                eventName: ev.name || "",
+                theme,
+                label: theme === "solemn" ? "礼金" : "贺礼",
+                gifts: list,
+                newestId: list.length ? list[list.length - 1].id : null,
+                guestConfig: normalizeGuestConfig(settings.guestConfig),
+                background: settings.background || "",
+                totalAmount: list.reduce((s, g) => s + Number(g.amount || 0), 0),
+                totalPeople: list.length,
+                font: {
+                  name: settings.fontName,
+                  label: settings.fontLabel,
+                  amount: settings.fontAmount,
+                },
+              };
+              applyTheme();
+            } catch (e) {
+              apiError.value = e.message || "加载失败";
+            } finally {
+              loading.value = false;
+            }
+          };
+
+          // 不带 eventId 直接访问时，拉取事项列表供用户选择
+          const loadEvents = async () => {
+            loading.value = true;
+            try {
+              const res = await fetch("/api/events");
+              const json = await res.json();
+              if (json.code === 0) events.value = json.data || [];
+            } catch (e) {
+              apiError.value = "加载事项列表失败";
+            } finally {
+              loading.value = false;
+            }
+          };
+
+          const selectEvent = (id) => {
+            const url = new URL(window.location);
+            url.searchParams.set("eventId", id);
+            window.history.replaceState({}, "", url);
+            events.value = [];
+            fetchFromApi(id);
+          };
+
           const handleMessage = (e) => {
-            // 仅接受同源主屏推送
+            // 仅接受同源主屏推送；主屏实时推送优先，覆盖自拉的数据
             if (e.origin !== window.location.origin) return;
             if (!e.data || e.data.type !== "sync") return;
             data.value = e.data;
+            apiError.value = "";
             applyTheme();
           };
 
@@ -274,13 +533,30 @@
           onMounted(() => {
             window.addEventListener("message", handleMessage);
             notifyReady();
-            // 兜底：若主屏尚未推送，稍后再请求一次
+            const eid = getQueryEventId();
+            if (eid) {
+              fetchFromApi(eid); // 有 eventId：直接自拉渲染，不等 postMessage
+            } else {
+              loadEvents(); // 无 eventId：显示事项选择器
+            }
+            // 兜底：若主屏尚未推送且仍无数据，稍后再请求一次（opener 存在时）
             setTimeout(() => {
-              if (!data.value) notifyReady();
+              if (!data.value && window.opener) notifyReady();
             }, 1500);
           });
 
-          return { data, gifts, formatAmount, displayName, toggleFullscreen };
+          return {
+            data,
+            visibleGifts,
+            visibleTotal,
+            loading,
+            apiError,
+            events,
+            formatAmount,
+            displayName,
+            selectEvent,
+            toggleFullscreen,
+          };
         },
       }).mount("#app");
     </script>

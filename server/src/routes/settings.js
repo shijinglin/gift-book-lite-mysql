@@ -3,6 +3,7 @@ const pool = require('../db');
 const { success, fail } = require('../utils/response');
 const asyncHandler = require('../utils/asyncHandler');
 const { mapSettings } = require('../utils/mappers');
+const { requireAuth } = require('../utils/auth');
 
 const router = express.Router();
 
@@ -24,6 +25,7 @@ function normalizeGuestConfig(value) {
 // GET /api/events/:eventId/settings  -> 无记录时 data 为 null
 router.get(
   '/events/:eventId/settings',
+  requireAuth('params.eventId'),
   asyncHandler(async (req, res) => {
     const [[row]] = await pool.query('SELECT * FROM settings WHERE event_id = ?', [
       req.params.eventId,
@@ -35,6 +37,7 @@ router.get(
 // PUT /api/events/:eventId/settings  { displayCount, fontName, fontLabel, fontAmount, background, guestConfig }
 router.put(
   '/events/:eventId/settings',
+  requireAuth('params.eventId'),
   asyncHandler(async (req, res) => {
     const { displayCount, fontName, fontLabel, fontAmount, background, guestConfig } = req.body || {};
 

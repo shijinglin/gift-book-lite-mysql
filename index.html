@@ -1109,15 +1109,26 @@
       // ==================== 后端 API 服务（替代 IndexedDB） ====================
       // 统一请求：后端返回 { code, message, data }，code !== 0 时抛错
       async function apiRequest(path, options = {}) {
-        const res = await fetch(API_BASE + path, {
-          headers: { "Content-Type": "application/json" },
-          ...options,
-        });
+        const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
+        // 已验证事项时自动携带访问 token（主屏与副屏共享同源 localStorage）
+        if (window.__GBL_AUTH_TOKEN__) headers["x-auth-token"] = window.__GBL_AUTH_TOKEN__;
+        const res = await fetch(API_BASE + path, { ...options, headers });
         const json = await res.json().catch(() => ({}));
         if (!res.ok || json.code !== 0) {
           throw new Error(json.message || `请求失败 (${res.status})`);
         }
         return json.data;
+      }
+
+      // 调后端 verify 校验密码，成功后签发 token：存 localStorage（同域副屏可读）+ 全局（主屏请求用）
+      async function fetchAuthToken(eventId, passwordHash) {
+        const data = await apiRequest(`/api/events/${eventId}/verify`, {
+          method: "POST",
+          body: JSON.stringify({ passwordHash }),
+        });
+        localStorage.setItem(`gbl:auth:${eventId}`, data.token);
+        window.__GBL_AUTH_TOKEN__ = data.token;
+        return data.token;
       }
 
       class DatabaseService {
@@ -1484,6 +1495,12 @@
           };
 
           const logout = async () => {
+            // 清除当前事项的访问 token：主屏退出/删除后，副屏不能再凭旧 token 查看数据
+            const eid = currentEvent.value?.id;
+            if (eid) {
+              localStorage.removeItem(`gbl:auth:${eid}`);
+              window.__GBL_AUTH_TOKEN__ = null;
+            }
             currentEvent.value = null;
             currentPasswordHash.value = null;
             gifts.value = [];
@@ -1517,18 +1534,18 @@
           const submitPassword = async () => {
             try {
               const hash = await Utils.hashPassword(passwordInput.value);
-
-              if (hash === currentPasswordHash.value) {
-                passwordError.value = "";
-                modals.password?.hide();
-                passwordContext.value.resolve?.(passwordInput.value);
-                passwordContext.value = {};
-              } else {
-                passwordError.value = "密码错误";
-              }
+              const eventId = currentEvent.value?.id || selectedEventId.value;
+              if (!eventId) throw new Error("未选择事项");
+              // 走后端 verify 校验密码，成功后获取并存储访问 token
+              await fetchAuthToken(eventId, hash);
+              currentPasswordHash.value = hash;
+              passwordError.value = "";
+              modals.password?.hide();
+              passwordContext.value.resolve?.(passwordInput.value);
+              passwordContext.value = {};
             } catch (error) {
               console.error("密码验证失败:", error);
-              passwordError.value = "验证失败,请重试";
+              passwordError.value = error.message === "密码错误" ? "密码错误" : "验证失败,请重试";
             }
           };
 
@@ -1544,8 +1561,6 @@
             const event = events.value.find((e) => e.id === selectedEventId.value);
             if (!event) return;
 
-            currentPasswordHash.value = event.passwordHash;
-
             try {
               await requestPassword(`请输入事项 "${event.name}" 的管理密码`);
 
@@ -1554,7 +1569,6 @@
               await loadGifts(normalizedEvent.id);
 
               await dbService.setSession("lastEventId", normalizedEvent.id);
-              await dbService.setSession("currentPasswordHash", currentPasswordHash.value);
             } catch (error) {
               console.warn("解锁取消:", error);
               currentPasswordHash.value = null;
@@ -1654,7 +1668,8 @@
 
                 currentEvent.value = { ...newEvent, id: newId };
                 currentPasswordHash.value = newEvent.passwordHash;
-                await dbService.setSession("currentPasswordHash", currentPasswordHash.value);
+                // 新建事项后立即获取 token（密码已知），供后续请求与副屏使用
+                await fetchAuthToken(newId, newEvent.passwordHash);
                 await dbService.setSession("lastEventId", newId);
                 await loadGifts(newId);
               }
@@ -2340,13 +2355,16 @@
           const attemptAutoReconnect = async () => {
             try {
               const lastEventSession = await dbService.getSession("lastEventId");
-              const lastHashSession = await dbService.getSession("currentPasswordHash");
+              const lastEventId = lastEventSession?.value;
+              const storedToken = lastEventId ? localStorage.getItem(`gbl:auth:${lastEventId}`) : null;
 
-              if (lastEventSession?.value && lastHashSession?.value) {
-                const event = events.value.find((e) => e.id === lastEventSession.value);
-                if (event && event.passwordHash === lastHashSession.value) {
+              // 本地存有该事项的访问 token 才自动恢复（token 有效性由后端校验，过期会 401 触发重新验证）
+              if (lastEventId && storedToken) {
+                const event = events.value.find((e) => e.id === lastEventId);
+                if (event) {
+                  window.__GBL_AUTH_TOKEN__ = storedToken;
                   currentEvent.value = event;
-                  currentPasswordHash.value = lastHashSession.value;
+                  currentPasswordHash.value = "restored"; // 仅作已验证标记，不再依赖密码 hash
                   await loadGifts(event.id);
                 }
               }
@@ -2463,8 +2481,10 @@
               pushToGuest();
               return;
             }
+            // 带上 eventId，副屏即使收不到 postMessage 也能凭此自拉数据渲染，避免卡在等待页
+            const guestUrl = `${GUEST_SCREEN_URL}?eventId=${encodeURIComponent(currentEvent.value.id)}`;
             const w = window.open(
-              GUEST_SCREEN_URL,
+              guestUrl,
               "giftbook_guest_screen",
               "width=1280,height=720,menubar=no,toolbar=no,location=no,status=no"
             );

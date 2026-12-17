@@ -26,7 +26,6 @@ function mapEvent(row) {
   return {
     id: row.id,
     name: row.name,
-    passwordHash: row.password_hash,
     style: row.style,
     createdAt: toISO(row.created_at),
     updatedAt: toISO(row.updated_at),
