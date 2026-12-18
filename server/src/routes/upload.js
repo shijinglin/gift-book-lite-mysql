@@ -5,6 +5,7 @@ const fs = require('fs');
 const config = require('../config');
 const { success, fail } = require('../utils/response');
 const asyncHandler = require('../utils/asyncHandler');
+const { requireAuth } = require('../utils/auth');
 
 const router = express.Router();
 
@@ -49,10 +50,10 @@ function withUpload(prefix) {
   };
 }
 
-// POST /api/upload/background  表单字段: file  （礼簿背景图）
-router.post('/background', withUpload('bg'), asyncHandler(handleUpload));
+// POST /api/upload/background  表单字段: file  （礼簿背景图）—— 先鉴权再接收文件，未授权不消耗磁盘
+router.post('/background', requireAuth(), withUpload('bg'), asyncHandler(handleUpload));
 
-// POST /api/upload/qr  表单字段: file  （副屏收款二维码）
-router.post('/qr', withUpload('qr'), asyncHandler(handleUpload));
+// POST /api/upload/qr  表单字段: file  （副屏收款二维码）—— 先鉴权再接收文件
+router.post('/qr', requireAuth(), withUpload('qr'), asyncHandler(handleUpload));
 
 module.exports = router;

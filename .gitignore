@@ -20,3 +20,6 @@ npm-debug.log*
 .idea/
 *.swp
 Thumbs.db
+
+# TRAE 工具生成的 HTML 分享打包产物（非项目文件，不进版本库）
+.trae-html-share-packages/

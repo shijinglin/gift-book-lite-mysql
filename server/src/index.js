@@ -7,6 +7,7 @@ const eventsRouter = require('./routes/events');
 const giftsRouter = require('./routes/gifts');
 const settingsRouter = require('./routes/settings');
 const uploadRouter = require('./routes/upload');
+const logsRouter = require('./routes/logs');
 
 const app = express();
 
@@ -36,6 +37,7 @@ app.get('/api/health', (req, res) =>
 app.use('/api/events', eventsRouter); // /api/events, /api/events/:id
 app.use('/api', giftsRouter); // /api/events/:id/gifts, /api/gifts, /api/gifts/:id
 app.use('/api', settingsRouter); // /api/events/:id/settings
+app.use('/api', logsRouter); // /api/events/:id/logs
 app.use('/api/upload', uploadRouter); // /api/upload/background, /api/upload/qr
 
 // 副屏页面（与主屏同源托管，供主屏 window.open 打开并通过 postMessage 通信）

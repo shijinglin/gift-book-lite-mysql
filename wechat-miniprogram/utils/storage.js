@@ -129,21 +129,38 @@ class BaseStore {
   }
 }
 
+// 会话 Store：按 eventId 持久化后端签发的访问 token（含过期时间）。
+// 解锁态不再是本地置位，而是「持有该事项未过期的 token」——与后端 requireAuth 对齐。
 class SessionStore extends BaseStore {
   constructor() {
-    super(STORAGE_KEYS.SESSION, () => ({}));
+    super(STORAGE_KEYS.TOKENS, () => ({}));
+  }
+
+  // verify 通过后写入 token 及过期时间戳（ms）
+  setToken(eventId, token, expireAt) {
+    const data = this._ensure();
+    data[eventId] = { token, expireAt: Number(expireAt) || 0 };
+    this._write(data);
+  }
+
+  // 取某事项未过期的 token；过期则清理并返回 null
+  getToken(eventId) {
+    const data = this._ensure();
+    const rec = data[eventId];
+    if (!rec || !rec.token) return null;
+    if (rec.expireAt && Date.now() > rec.expireAt) {
+      this.lock(eventId);
+      return null;
+    }
+    return rec.token;
   }
 
   isUnlocked(eventId) {
-    const data = this._ensure();
-    return Boolean(data[eventId]);
+    return Boolean(this.getToken(eventId));
   }
 
-  unlock(eventId) {
-    const data = this._ensure();
-    data[eventId] = true;
-    this._write(data);
-  }
+  // 兼容旧调用：解锁由 setToken 驱动，此处不再单独置位
+  unlock(eventId) {}
 
   lock(eventId) {
     const data = this._ensure();

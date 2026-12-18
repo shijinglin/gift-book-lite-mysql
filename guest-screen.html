@@ -46,10 +46,17 @@
         display: flex;
         flex-direction: column;
       }
+      .gs-actions {
+        position: absolute;
+        top: 12px;
+        right: 16px;
+        z-index: 10;
+      }
+      /* 抬头：事项名称 - 自定义文字 */
       .gs-header {
         display: flex;
-        align-items: center;
-        justify-content: space-between;
+        align-items: baseline;
+        gap: 12px;
         padding: 14px 28px;
         background: var(--gs-card);
         border-bottom: 2px solid var(--gs-accent);
@@ -60,155 +67,138 @@
         font-weight: 700;
         color: var(--gs-accent);
       }
-      .gs-summary {
-        font-size: 16px;
-        color: var(--gs-text);
-      }
-      .gs-summary b {
+      .gs-title-sep {
         color: var(--gs-accent);
+        font-weight: 700;
+      }
+      .gs-custom {
         font-size: 20px;
-      }
-      .gs-actions {
-        position: absolute;
-        top: 12px;
-        right: 16px;
-        z-index: 10;
-      }
-      .gs-main {
-        flex: 1;
-        overflow-y: auto;
-        padding: 18px 24px;
-      }
-      .gs-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-        gap: 14px;
-      }
-      .gs-card {
-        background: var(--gs-card);
-        border: 1px solid rgba(0, 0, 0, 0.08);
-        border-radius: 10px;
-        padding: 14px 12px;
-        text-align: center;
-        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
-        transition: transform 0.15s ease;
-      }
-      .gs-card:hover {
-        transform: translateY(-2px);
-      }
-      .gs-card.is-newest {
-        border: 2px solid var(--gs-accent);
-        box-shadow: 0 0 0 3px rgba(var(--gs-accent-rgb), 0.15);
-      }
-      .gs-card-name {
-        font-size: 22px;
-        font-weight: 700;
+        font-weight: 600;
         color: var(--gs-text);
-        margin-bottom: 4px;
-        word-break: break-all;
       }
-      .gs-card-label {
-        font-size: 13px;
-        color: var(--gs-accent);
-        margin-bottom: 4px;
-      }
-      .gs-card-cn {
-        font-size: 17px;
-        font-weight: 700;
-        color: var(--gs-accent);
-        margin-bottom: 2px;
-      }
-      .gs-card-num {
-        font-size: 13px;
-        color: var(--gs-muted);
-      }
-      .gs-card-type {
-        display: inline-block;
-        margin-top: 6px;
-        font-size: 12px;
-        color: var(--gs-muted);
-        border: 1px solid #ddd;
-        border-radius: 999px;
-        padding: 1px 8px;
-      }
-      .gs-card-gift {
-        margin-top: 6px;
-        font-size: 13px;
-        color: var(--gs-accent);
-        word-break: break-all;
-      }
-      .gs-footer {
+      /* 主体：左二维码 + 右礼簿 */
+      .gs-body {
+        flex: 1;
         display: flex;
+        overflow: hidden;
+      }
+      .gs-left {
+        flex: 0 0 33.333%;
+        width: 33.333%;
+        display: flex;
+        flex-direction: column;
         align-items: center;
         justify-content: center;
-        gap: 40px;
-        padding: 12px 20px;
+        gap: 72px;
+        padding: 24px;
         background: var(--gs-card);
-        border-top: 2px solid var(--gs-accent);
-        flex-wrap: wrap;
+        border-right: 2px solid var(--gs-accent);
       }
       .gs-qr {
         text-align: center;
       }
       .gs-qr img {
-        width: 84px;
-        height: 84px;
+        width: 180px;
+        height: 180px;
         object-fit: cover;
         border: 1px solid #ddd;
-        border-radius: 6px;
+        border-radius: 8px;
       }
       .gs-qr span {
         display: block;
-        margin-top: 4px;
-        font-size: 12px;
-        color: var(--gs-muted);
-      }
-      .gs-custom-text {
-        max-width: 40%;
+        margin-top: 8px;
         font-size: 18px;
-        color: var(--gs-text);
-        text-align: center;
-      }
-      .gs-table {
-        width: 100%;
-        border-collapse: collapse;
-        font-size: 17px;
-        background: var(--gs-card);
-      }
-      .gs-table thead th {
-        background: var(--gs-accent);
-        color: #fff;
-        padding: 11px 14px;
-        text-align: left;
-        position: sticky;
-        top: 0;
-        z-index: 2;
-      }
-      .gs-table tbody td {
-        padding: 11px 14px;
-        border-bottom: 1px solid rgba(0, 0, 0, 0.08);
-      }
-      .gs-table tbody tr:nth-child(even) {
-        background: rgba(0, 0, 0, 0.025);
-      }
-      .gs-table tbody tr.is-newest {
-        background: rgba(var(--gs-accent-rgb), 0.1);
         font-weight: 600;
+        color: var(--gs-accent);
       }
-      .gs-table tfoot td {
-        padding: 11px 14px;
-        border-top: 2px solid var(--gs-accent);
+      .gs-right {
+        flex: 1;
+        overflow: auto;
+        display: flex;
+        flex-direction: row;
+        align-items: stretch;
+        justify-content: center;
+        padding: 18px;
+      }
+      /* 竖排礼金卡片（与主屏 .gift 样式一致） */
+      .gs-card-v {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        align-items: center;
+        min-height: 420px;
+        width: 150px;
+        margin: 0 8px;
+        padding: 12px 6px;
+        background: var(--gs-card);
+        border: 1px solid rgba(0, 0, 0, 0.08);
+        border-radius: 8px;
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
+        text-align: center;
+        font-weight: bold;
+      }
+      .gs-card-v.is-newest {
+        /* 只改边框颜色、不改宽度（保持 1px），避免最新卡片相对其他卡片内容偏移 1px，保证横向对齐 */
+        border-color: var(--gs-accent);
+        box-shadow: 0 0 0 3px rgba(var(--gs-accent-rgb), 0.15);
+      }
+      .vtext {
+        writing-mode: vertical-lr;
+        text-orientation: mixed;
+        letter-spacing: 2px;
+        line-height: 1.2;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .gs-v-name {
+        font-size: 26px;
+        font-weight: 700;
+        color: var(--gs-text);
+        flex: 3;
+      }
+      .gs-v-label {
+        font-size: 22px;
         font-weight: 700;
         color: var(--gs-accent);
+        flex: 2;
+        width: 100%;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        border-top: 2px solid var(--gs-accent);
+        border-bottom: 2px solid var(--gs-accent);
+        margin: 10px 0;
+        padding: 5px 0;
       }
-      .gs-td-name {
-        font-weight: 600;
-        font-size: 19px;
+      .gs-v-cn {
+        font-size: 20px;
+        font-weight: 700;
+        color: var(--gs-text);
+        flex: 3;
       }
-      .gs-gift-badge {
-        display: inline-block;
-        font-size: 14px;
+      .gs-v-bottom {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-start;
+        width: 100%;
+        /* 固定高度：让外层 flex-grow 分配的可用空间在有/无备注时一致，
+           保证姓名 / 贺礼 / 大写金额三行位置不漂移，卡片间横向对齐（与主屏一致） */
+        height: 44px;
+        flex: 0 0 44px;
+      }
+      .gs-v-num {
+        font-size: 13px;
+        color: #555;
+      }
+      .gs-v-gift {
+        font-size: 12px;
         color: var(--gs-accent);
+        margin-top: 4px;
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
       }
       .gs-empty {
         flex: 1;
@@ -231,51 +221,42 @@
 
       <div class="gs-header" v-if="data">
         <div class="gs-title">{{ data.eventName || "电子礼簿" }}</div>
-        <div class="gs-summary">
-          共 <b>{{ data.totalPeople }}</b> 人 · 合计 <b>¥{{ formatAmount(data.totalAmount) }}</b>
-        </div>
+        <template v-if="data.guestConfig.guestText">
+          <span class="gs-title-sep">-</span>
+          <span class="gs-custom">{{ data.guestConfig.guestText }}</span>
+        </template>
       </div>
 
-      <div class="gs-main" v-if="data">
-        <div v-if="visibleGifts.length" class="table-responsive">
-          <table class="gs-table align-middle">
-            <thead>
-              <tr>
-                <th style="width: 60px">序号</th>
-                <th>姓名</th>
-                <th style="width: 180px">{{ data.label }}（大写）</th>
-                <th style="width: 120px">金额</th>
-                <th style="width: 110px">收款方式</th>
-                <th>礼品 / 备注</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                v-for="(g, i) in visibleGifts"
-                :key="g.id"
-                :class="{ 'is-newest': g.id === data.newestId }"
-              >
-                <td>{{ i + 1 }}</td>
-                <td class="gs-td-name">{{ displayName(g) }}</td>
-                <td>{{ g.amountChinese }}</td>
-                <td>¥{{ formatAmount(g.amount) }}</td>
-                <td>{{ g.type }}</td>
-                <td>
-                  <span v-if="g.gift" class="gs-gift-badge">🎁 {{ g.gift }}</span>
-                  <span v-else class="text-muted">—</span>
-                </td>
-              </tr>
-            </tbody>
-            <tfoot>
-              <tr>
-                <td colspan="2">最近 {{ visibleGifts.length }} 条合计</td>
-                <td colspan="2">¥{{ formatAmount(visibleTotal) }}</td>
-                <td colspan="2">共 {{ data.totalPeople }} 人 · 总计 ¥{{ formatAmount(data.totalAmount) }}</td>
-              </tr>
-            </tfoot>
-          </table>
+      <div class="gs-body" v-if="data">
+        <div class="gs-left" v-if="data.guestConfig.qrAlipay || data.guestConfig.qrWechat">
+          <div v-if="data.guestConfig.qrWechat" class="gs-qr">
+            <img :src="data.guestConfig.qrWechat" alt="微信收款码" />
+            <span>微信</span>
+          </div>
+          <div v-if="data.guestConfig.qrAlipay" class="gs-qr">
+            <img :src="data.guestConfig.qrAlipay" alt="支付宝收款码" />
+            <span>支付宝</span>
+          </div>
         </div>
-        <div v-else class="gs-empty">暂无礼金记录</div>
+        <div class="gs-right">
+          <template v-if="visibleGifts.length">
+            <div
+              v-for="g in visibleGifts"
+              :key="g.id"
+              class="gs-card-v"
+              :class="{ 'is-newest': g.id === data.newestId }"
+            >
+              <div class="gs-v-name vtext">{{ g.name }}</div>
+              <div class="gs-v-label vtext">{{ data.label }}</div>
+              <div class="gs-v-cn vtext">{{ g.amountChinese }}</div>
+              <div class="gs-v-bottom">
+                <div class="gs-v-num">¥{{ formatAmount(g.amount) }}</div>
+                <div v-if="g.gift" class="gs-v-gift">🎁 {{ g.gift }}</div>
+              </div>
+            </div>
+          </template>
+          <div v-else class="gs-empty">暂无礼金记录</div>
+        </div>
       </div>
       <div v-else class="gs-empty">
         <template v-if="loading">正在加载数据…</template>
@@ -297,18 +278,6 @@
         <template v-else>
           等待主屏数据…<br /><small>请在主屏「操作 → 开启副屏」，或刷新页面</small>
         </template>
-      </div>
-
-      <div class="gs-footer" v-if="data && (data.guestConfig.qrAlipay || data.guestConfig.qrWechat || data.guestConfig.guestText)">
-        <div v-if="data.guestConfig.qrAlipay" class="gs-qr">
-          <img :src="data.guestConfig.qrAlipay" alt="支付宝收款码" />
-          <span>支付宝</span>
-        </div>
-        <div v-if="data.guestConfig.guestText" class="gs-custom-text">{{ data.guestConfig.guestText }}</div>
-        <div v-if="data.guestConfig.qrWechat" class="gs-qr">
-          <img :src="data.guestConfig.qrWechat" alt="微信收款码" />
-          <span>微信</span>
-        </div>
       </div>
     </div>
 
@@ -383,32 +352,29 @@
           const apiError = ref("");
           const events = ref([]);
 
-          // 副屏只展示最后 12 条记录，最新的排在最上面
+          // 展示「最后被修改的人」：以 updatedAt 最新的一条姓名为准，
+          // 同名的所有记录都显示，不同名的直接隐藏；不再做脱敏
+          const focusName = computed(() => {
+            const list = data.value?.gifts || [];
+            if (!list.length) return "";
+            const sorted = [...list].sort((a, b) => {
+              const ta = new Date(a.updatedAt || a.createdAt || 0).getTime();
+              const tb = new Date(b.updatedAt || b.createdAt || 0).getTime();
+              return tb - ta || b.id - a.id;
+            });
+            return sorted[0].name;
+          });
           const visibleGifts = computed(() => {
             const list = data.value?.gifts || [];
-            return list.slice(-12).reverse();
-          });
-          // 最近 12 条的合计
-          const visibleTotal = computed(() =>
-            visibleGifts.value.reduce((s, g) => s + Number(g.amount || 0), 0)
-          );
-          // 脱敏基准：以最后一条（最新）记录的姓名为准，同姓的所有记录都不脱敏
-          const newestName = computed(() => {
-            const list = data.value?.gifts || [];
-            return list.length ? list[list.length - 1].name : "";
+            const name = focusName.value;
+            if (!name) return [];
+            // 同名全部记录，按 id 升序（时间正序）展示
+            return list.filter((g) => g.name === name).sort((a, b) => a.id - b.id);
           });
 
           const formatAmount = (n) => {
             const v = Number(n || 0);
             return v.toLocaleString("zh-CN", { maximumFractionDigits: 2 });
-          };
-
-          const displayName = (g) => {
-            const name = (g && g.name) || "";
-            if (!data.value?.guestConfig?.hidePrivacy) return name;
-            if (newestName.value && name === newestName.value) return name;
-            if (name.length <= 1) return name;
-            return name.charAt(0) + "*".repeat(name.length - 1);
           };
 
           const applyTheme = () => {
@@ -445,6 +411,7 @@
               if (evJson.code !== 0 || !evJson.data)
                 throw new Error(evJson.message || "事项不存在");
               const ev = evJson.data;
+              // 自拉接口的礼金映射：带 updatedAt，与主屏推送格式一致，供 focusName 排序
               const list = (giftsJson.data || []).map((g) => ({
                 id: g.id,
                 name: g.name || "",
@@ -453,6 +420,7 @@
                 amountChinese: amountToChinese(g.amount),
                 gift: (g.remarkData && g.remarkData.gift) || "",
                 createdAt: g.createdAt || null,
+                updatedAt: g.updatedAt || null,
               }));
               const settings = setJson.data || {};
               const theme = normalizeTheme(ev.style);
@@ -463,7 +431,14 @@
                 theme,
                 label: theme === "solemn" ? "礼金" : "贺礼",
                 gifts: list,
-                newestId: list.length ? list[list.length - 1].id : null,
+                // 按 updatedAt 取最后修改记录的 id 用于高亮（与主屏 buildGuestPayload 同算法）
+                newestId: list.length
+                  ? [...list].sort((a, b) => {
+                      const ta = new Date(a.updatedAt || a.createdAt || 0).getTime();
+                      const tb = new Date(b.updatedAt || b.createdAt || 0).getTime();
+                      return tb - ta || b.id - a.id;
+                    })[0].id
+                  : null,
                 guestConfig: normalizeGuestConfig(settings.guestConfig),
                 background: settings.background || "",
                 totalAmount: list.reduce((s, g) => s + Number(g.amount || 0), 0),
@@ -548,12 +523,10 @@
           return {
             data,
             visibleGifts,
-            visibleTotal,
             loading,
             apiError,
             events,
             formatAmount,
-            displayName,
             selectEvent,
             toggleFullscreen,
           };

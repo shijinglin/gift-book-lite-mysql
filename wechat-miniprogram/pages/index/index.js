@@ -55,6 +55,15 @@ Page({
   async onLoad() {
     this.passwordHandler = null;
     this.highlightTimer = null;
+    // 后端返回 401/403 时（token 过期 / 事项不匹配）：清理当前事项解锁态，提示重新验证
+    api.onAuthExpired(() => {
+      const { currentEvent } = this.data;
+      if (currentEvent) {
+        sessionStore.lock(currentEvent.id);
+        this.setData({ [`unlockedEvents.${currentEvent.id}`]: false });
+      }
+      wx.showToast({ title: "授权已过期，请重新验证", icon: "none" });
+    });
     await this.bootstrap();
   },
 
@@ -88,15 +97,13 @@ Page({
   async selectEvent(eventId, options = {}) {
     const event = await eventStore.find(eventId);
     if (!event) return;
-    const unlocked = this.data.unlockedEvents[eventId];
-    if (event.passwordHash && !unlocked) {
-      if (!options.silent) {
-        this.promptUnlock(event);
-      } else {
-        this.promptUnlock(event);
-      }
+    // 解锁态以「持有该事项未过期 token」为准（后端不返回 passwordHash，不再做前端本地比对）
+    if (!sessionStore.isUnlocked(eventId)) {
+      this.promptUnlock(event);
       return;
     }
+    // 已解锁：激活该事项 token 后再加载数据（gift/settings 接口均需鉴权）
+    api.setAuthToken(sessionStore.getToken(eventId));
     this.loadEventData(eventId);
   },
 
@@ -209,10 +216,13 @@ Page({
     this.openPasswordModal({
       message: `请输入【${event.name}】的管理密码`,
       onSubmit: async (value) => {
-        if (Utils.sha256(value) !== event.passwordHash) {
-          throw new Error("密码不正确");
-        }
-        sessionStore.unlock(event.id);
+        // 调后端 verify 校验密码，成功后签发 token（与 Web 端契约一致：前端传 SHA-256 hex）
+        const data = await api.request(`/api/events/${event.id}/verify`, {
+          method: "POST",
+          data: { passwordHash: Utils.sha256(value) }
+        });
+        sessionStore.setToken(event.id, data.token, data.expireAt);
+        api.setAuthToken(data.token);
         this.setData({ [`unlockedEvents.${event.id}`]: true });
         await this.loadEventData(event.id);
       }
@@ -220,17 +230,21 @@ Page({
   },
 
   ensureUnlocked(event, message) {
-    if (!event || !event.passwordHash || this.data.unlockedEvents[event.id]) {
+    if (!event || this.data.unlockedEvents[event.id]) {
+      // 已标记解锁：确保 token 已激活（处理从 storage 恢复但 api 层尚未激活的场景）
+      if (event) api.setAuthToken(sessionStore.getToken(event.id) || api.getAuthToken());
       return Promise.resolve(true);
     }
     return new Promise((resolve, reject) => {
       this.openPasswordModal({
         message: message || `请输入【${event.name}】的管理密码`,
         onSubmit: async (value) => {
-          if (Utils.sha256(value) !== event.passwordHash) {
-            throw new Error("密码不正确");
-          }
-          sessionStore.unlock(event.id);
+          const data = await api.request(`/api/events/${event.id}/verify`, {
+            method: "POST",
+            data: { passwordHash: Utils.sha256(value) }
+          });
+          sessionStore.setToken(event.id, data.token, data.expireAt);
+          api.setAuthToken(data.token);
           this.setData({ [`unlockedEvents.${event.id}`]: true });
           resolve(true);
         },
@@ -283,6 +297,8 @@ Page({
       if (form.id) {
         const current = await eventStore.find(form.id);
         if (!current) return;
+        // 编辑事项需鉴权：先验证管理密码（PUT /api/events/:id 受 requireAuth 保护）
+        await this.ensureUnlocked(current, "请输入密码以修改此事项");
         const payload = {
           ...current,
           name,
@@ -300,6 +316,18 @@ Page({
         const newEvent = await eventStore.add({ name, style, passwordHash });
         const events = await eventStore.list();
         this.setData({ events });
+        // 新建成功后用刚设置的密码自动验证拿 token，避免要求用户重复输入
+        try {
+          const data = await api.request(`/api/events/${newEvent.id}/verify`, {
+            method: "POST",
+            data: { passwordHash }
+          });
+          sessionStore.setToken(newEvent.id, data.token, data.expireAt);
+          api.setAuthToken(data.token);
+          this.setData({ [`unlockedEvents.${newEvent.id}`]: true });
+        } catch (e) {
+          // 自动验证失败时退回手动解锁流程（selectEvent 会再次弹出密码框）
+        }
         this.selectEvent(newEvent.id);
       }
       this.setUI({ showEventForm: false });

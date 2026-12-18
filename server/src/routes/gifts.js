@@ -4,6 +4,7 @@ const { success, fail } = require('../utils/response');
 const asyncHandler = require('../utils/asyncHandler');
 const { mapGift } = require('../utils/mappers');
 const { requireAuth } = require('../utils/auth');
+const { buildContent, writeLog, operatorFromReq } = require('../utils/giftLog');
 
 const router = express.Router();
 
@@ -55,6 +56,15 @@ router.post(
       [eventId, String(name).trim(), amt, type || '现金', remark || '', rd ? JSON.stringify(rd) : null]
     );
     const [[row]] = await pool.query('SELECT * FROM gifts WHERE id = ?', [result.insertId]);
+    // 写「新增」履历：记录新增内容快照与操作人，便于对账追溯（writeLog 内部吞掉异常，不阻断主流程）
+    await writeLog(pool, {
+      eventId,
+      giftId: result.insertId,
+      name: row.name,
+      action: 'create',
+      content: buildContent('create', null, row),
+      operator: operatorFromReq(req),
+    });
     return success(res, mapGift(row));
   })
 );
@@ -64,7 +74,7 @@ router.put(
   '/gifts/:id',
   requireAuth(),
   asyncHandler(async (req, res) => {
-    const { name, amount, type, remark, remarkData, eventId } = req.body || {};
+    const { name, amount, type, remark, remarkData } = req.body || {}; // 不接收 eventId：禁止通过接口改礼金归属事项
     const [[row]] = await pool.query('SELECT * FROM gifts WHERE id = ?', [req.params.id]);
     if (!row) return fail(res, '礼金记录不存在', 404, 404);
     if (row.event_id !== req.authEventId) return fail(res, '授权事项不匹配', 403, 403);
@@ -93,8 +103,7 @@ router.put(
          amount      = ?,
          type        = COALESCE(?, type),
          remark      = COALESCE(?, remark),
-         remark_data = ?,
-         event_id    = COALESCE(?, event_id)
+         remark_data = ?
        WHERE id = ?`,
       [
         name !== undefined ? String(name).trim() : null,
@@ -102,11 +111,19 @@ router.put(
         type || null,
         remark !== undefined ? remark : null,
         remarkDataValue,
-        eventId || null,
         req.params.id,
       ]
     );
     const [[updated]] = await pool.query('SELECT * FROM gifts WHERE id = ?', [req.params.id]);
+    // 写「修改」履历：用修改前 row 与修改后 updated 生成「字段：旧值 → 新值」的差异描述
+    await writeLog(pool, {
+      eventId: row.event_id,
+      giftId: req.params.id,
+      name: updated.name,
+      action: 'update',
+      content: buildContent('update', row, updated),
+      operator: operatorFromReq(req),
+    });
     return success(res, mapGift(updated));
   })
 );
@@ -116,11 +133,20 @@ router.delete(
   '/gifts/:id',
   requireAuth(),
   asyncHandler(async (req, res) => {
-    const [[row]] = await pool.query('SELECT event_id FROM gifts WHERE id = ?', [req.params.id]);
+    const [[row]] = await pool.query('SELECT * FROM gifts WHERE id = ?', [req.params.id]);
     if (!row) return fail(res, '礼金记录不存在', 404, 404);
     if (row.event_id !== req.authEventId) return fail(res, '授权事项不匹配', 403, 403);
     const [result] = await pool.query('DELETE FROM gifts WHERE id = ?', [req.params.id]);
     if (result.affectedRows === 0) return fail(res, '礼金记录不存在', 404, 404);
+    // 写「删除」履历：物理删除前用 row 生成删除内容描述，保留被删记录的信息供追溯
+    await writeLog(pool, {
+      eventId: row.event_id,
+      giftId: req.params.id,
+      name: row.name,
+      action: 'delete',
+      content: buildContent('delete', row, null),
+      operator: operatorFromReq(req),
+    });
     return success(res, null, '已删除');
   })
 );

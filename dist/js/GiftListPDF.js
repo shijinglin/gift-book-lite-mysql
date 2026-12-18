@@ -4,10 +4,12 @@ const GiftListPDF = (function() {
     function createInstance() {
         // --- 私有属性 ---
         let _data = [];
+        let _history = [];
         let _config = {
             itemsPerPage: 12, 
             fontFamily: "'KaiTi', 'SimSun', serif",
-            page: { backgroundColor: '#FFD4D4', backgroundImage: null, borderColor: 'transparent', borderWidth: '0px', innerBackgroundColor: 'transparent' },
+            // 背景控制开关：noBackgroundAll=全部礼金页去背景（肃穆灰）；lastPageNoBackground=仅最后一页去背景（喜庆红），均渲染为白底
+            page: { backgroundColor: '#FFD4D4', backgroundImage: null, borderColor: 'transparent', borderWidth: '0px', innerBackgroundColor: 'transparent', noBackgroundAll: false, lastPageNoBackground: false },
             name: { fontFamily: null, color: '#000000', fontSize: 40, letterSpacing: '8px' },
             label: { text: '贺 礼', fontFamily: null, color: '#FF6B6B', fontSize: 50, letterSpacing: '10px' },
             amount: { capitalFontFamily: null, capitalColor: '#000000', capitalFontSize: 24, capitalLetterSpacing: '4px', smallColor: '#666666', smallFontSize: 16, enableAutoFit: false, minCapitalFontSize: 10 },
@@ -94,6 +96,16 @@ const GiftListPDF = (function() {
                 .gift-pdf-footer-summary {
                     font-weight: bold;
                 }
+
+                /* 修改履历页（复用 .gift-pdf-page 以便被 _createPdf 拾取） */
+                .gift-pdf-history-page { background-color: #ffffff; }
+                /* 无背景页（白底）：肃穆灰全部礼金页 / 喜庆红最后一页 */
+                .gift-pdf-page-no-bg { background-color: #ffffff !important; background-image: none !important; }
+                .gift-pdf-history-title { font-size: 26px; font-weight: bold; text-align: center; padding: 6px 0 12px; font-family: ${_config.name.fontFamily || _config.fontFamily}; color: #000000; }
+                .gift-pdf-history-table-wrap { flex: 1; width: 100%; overflow: hidden; }
+                .gift-pdf-history-table { width: 100%; border-collapse: collapse; font-size: 14px; font-family: ${_config.fontFamily}; }
+                .gift-pdf-history-table th, .gift-pdf-history-table td { border: 1px solid #999999; padding: 6px 8px; vertical-align: top; word-break: break-all; }
+                .gift-pdf-history-table thead th { background-color: #f2f2f2; text-align: left; }
             `;
             document.head.appendChild(style);
         }
@@ -112,6 +124,9 @@ const GiftListPDF = (function() {
 
             for (let pageIndex = 0; pageIndex < totalPages; pageIndex++) {
                 const pageContainer = document.createElement('div'); pageContainer.className = 'gift-pdf-page';
+                // 去背景页：noBackgroundAll 命中所有页，或 lastPageNoBackground 仅命中最后一页（含总计的那页）→ 挂白底覆盖类
+                const _noBg = _config.page.noBackgroundAll || (pageIndex === totalPages - 1 && _config.page.lastPageNoBackground);
+                if (_noBg) pageContainer.classList.add('gift-pdf-page-no-bg');
                 const table = document.createElement('div'); table.className = 'gift-pdf-table';
                 
                 const nameRow = document.createElement('div'); nameRow.className = 'gift-pdf-name-row';
@@ -167,6 +182,57 @@ const GiftListPDF = (function() {
                 }
                 container.appendChild(pageContainer);
             }
+
+            // 修改履历：以表格形式追加在礼金页之后（独立分页）
+            if (_history && _history.length) {
+                const rowsPerPage = 22;
+                const historyPages = Math.ceil(_history.length / rowsPerPage);
+                for (let hp = 0; hp < historyPages; hp++) {
+                    const hPage = document.createElement('div');
+                    hPage.className = 'gift-pdf-page gift-pdf-history-page';
+
+                    const title = document.createElement('div');
+                    title.className = 'gift-pdf-history-title';
+                    title.textContent = '修改履历';
+                    hPage.appendChild(title);
+
+                    const wrap = document.createElement('div');
+                    wrap.className = 'gift-pdf-history-table-wrap';
+                    const table = document.createElement('table');
+                    table.className = 'gift-pdf-history-table';
+
+                    const thead = document.createElement('thead');
+                    const headRow = document.createElement('tr');
+                    ['修改时间', '姓名', '修改内容', '操作人'].forEach((t, idx) => {
+                        const th = document.createElement('th');
+                        th.textContent = t;
+                        if (idx === 0) th.style.width = '16%';
+                        if (idx === 1) th.style.width = '12%';
+                        if (idx === 3) th.style.width = '12%';
+                        headRow.appendChild(th);
+                    });
+                    thead.appendChild(headRow);
+                    table.appendChild(thead);
+
+                    const tbody = document.createElement('tbody');
+                    const slice = _history.slice(hp * rowsPerPage, (hp + 1) * rowsPerPage);
+                    slice.forEach((log) => {
+                        const tr = document.createElement('tr');
+                        [log.time, log.name, log.content, log.operator].forEach((v) => {
+                            const td = document.createElement('td');
+                            td.textContent = v == null ? '' : String(v);
+                            tr.appendChild(td);
+                        });
+                        tbody.appendChild(tr);
+                    });
+                    table.appendChild(tbody);
+                    wrap.appendChild(table);
+                    hPage.appendChild(wrap);
+
+                    container.appendChild(hPage);
+                }
+            }
+
             document.body.appendChild(container);
             return container;
         }
@@ -223,6 +289,7 @@ const GiftListPDF = (function() {
                 return this;
             },
             setData: function(dataArray) { if(Array.isArray(dataArray)) { _data = dataArray; } return this; },
+            setHistory: function(historyArray) { _history = Array.isArray(historyArray) ? historyArray : []; return this; },
             preview: async function() { const pdf = await _createPdf(); return pdf ? pdf.output('bloburl') : null; },
             download: async function() { const pdf = await _createPdf(); if (pdf) { pdf.save('礼单.pdf'); } }
         };

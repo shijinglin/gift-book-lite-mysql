@@ -51,6 +51,19 @@
         --theme-gift-hover: #e5e7eb;
       }
 
+      /* 顶部统计角标：跟随主题色（喜庆红 / 肃穆灰），避免喜庆红下显示肃穆灰 */
+      .stats-badge { background-color: var(--theme-bg, #6c757d); color: var(--theme-text, #fff); }
+
+      /* 修改履历弹窗：跟随主题，不再固定为 Bootstrap 默认灰 */
+      #historyModal .modal-header { background-color: var(--theme-bg, #6c757d); color: var(--theme-text, #fff); }
+      #historyModal .history-table thead th {
+        background-color: var(--theme-main-bg, #f3f4f6);
+        color: var(--theme-color, #374151);
+        border-bottom: 2px solid var(--theme-bg, #6c757d);
+      }
+      #historyModal .history-table tbody tr:nth-child(odd) > td { background-color: var(--theme-main-bg, #f3f4f6); }
+      #historyModal .history-table tbody tr:hover > td { background-color: var(--theme-gift-hover, #e5e7eb); }
+
       .navbar-custom {
         background-color: var(--theme-bg, #c0392b);
         color: var(--theme-text, #fff);
@@ -378,6 +391,8 @@
             </div>
 
             <div class="ms-auto d-flex align-items-center gap-2">
+              <!-- 操作人（写入修改履历） -->
+              <input type="text" class="form-control form-control-sm" style="width: 110px" v-model="operatorName" placeholder="操作人" maxlength="20" />
               <!-- 添加礼金 -->
               <button class="btn btn-sm btn-outline-light fw-bold" @click="handleAddGift"><i class="bi bi-plus-lg me-1"></i> 添加礼金</button>
               <!-- 操作下拉 -->
@@ -399,6 +414,9 @@
                   </li>
                   <li>
                     <a class="dropdown-item" href="#" @click.prevent="handleShowStats"><i class="bi bi-bar-chart-line me-2"></i>查看统计</a>
+                  </li>
+                  <li>
+                    <a class="dropdown-item" href="#" @click.prevent="handleShowHistory"><i class="bi bi-clock-history me-2"></i>修改履历</a>
                   </li>
                   <li><hr class="dropdown-divider" /></li>
                   <li>
@@ -436,9 +454,12 @@
                 </select>
               </div>
 
+              <!-- 统计条：pageSummary 为当前可见页的人数/小计（随翻页实时变化），stats 为全事项总计 -->
               <div class="col-lg-7 text-end ms-auto">
-                <span class="badge bg-secondary me-2 fs-6"> 总人数: <span class="fw-bold">{{ stats.totalPeople }}</span> </span>
-                <span class="badge text-bg-danger fs-6"> 总金额: <span class="fw-bold">{{ formatCurrency(stats.totalAmount) }}</span> </span>
+                <span class="badge stats-badge me-2 fs-6"> 本页 <span class="fw-bold">{{ pageSummary.count }}</span> 人 </span>
+                <span class="badge stats-badge me-2 fs-6"> 当页小计 <span class="fw-bold">{{ formatCurrency(pageSummary.amount) }}</span> </span>
+                <span class="badge stats-badge me-2 fs-6"> 总人数: <span class="fw-bold">{{ stats.totalPeople }}</span> </span>
+                <span class="badge stats-badge fs-6"> 总金额: <span class="fw-bold">{{ formatCurrency(stats.totalAmount) }}</span> </span>
               </div>
             </div>
           </div>
@@ -750,11 +771,7 @@
                   </div>
                   <div class="mt-3">
                     <label class="form-label">副屏自定义文字</label>
-                    <input type="text" class="form-control" v-model="settingsForm.guestConfig.guestText" maxlength="60" placeholder="副屏底部显示的文字，如：感谢您的光临" />
-                  </div>
-                  <div class="form-check form-switch mt-3">
-                    <input class="form-check-input" type="checkbox" id="hidePrivacy" v-model="settingsForm.guestConfig.hidePrivacy" />
-                    <label class="form-check-label" for="hidePrivacy">副屏隐私模式（仅最新一条显示全名，其余姓名脱敏）</label>
+                    <input type="text" class="form-control" v-model="settingsForm.guestConfig.guestText" maxlength="60" placeholder="副屏抬头显示的文字，如：感谢您的光临" />
                   </div>
                 </div>
 
@@ -860,6 +877,46 @@
                     <span class="badge bg-danger rounded-pill">{{ formatCurrency(amount) }}</span>
                   </li>
                 </ul>
+              </div>
+              <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 修改履历弹窗 -->
+        <div class="modal fade" id="historyModal" tabindex="-1" aria-labelledby="historyModalLabel" aria-hidden="true">
+          <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+              <div class="modal-header">
+                <h5 class="modal-title" id="historyModalLabel"><i class="bi bi-clock-history me-2"></i>修改履历</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+              </div>
+              <div class="modal-body">
+                <div class="table-responsive" style="max-height: 70vh">
+                  <table class="table table-sm table-hover align-middle history-table">
+                    <thead class="sticky-top">
+                      <tr>
+                        <th style="width: 160px">修改时间</th>
+                        <th style="width: 110px">姓名</th>
+                        <th>修改内容</th>
+                        <th style="width: 110px">操作人</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr v-for="log in logs" :key="log.id">
+                        <td class="text-nowrap">{{ formatDateTime(log.time) }}</td>
+                        <td>{{ log.name }}</td>
+                        <td style="white-space: pre-wrap">{{ log.content }}</td>
+                        <td>{{ log.operator || '—' }}</td>
+                      </tr>
+                      <tr v-if="!logs.length">
+                        <td colspan="4" class="text-center text-muted py-3">暂无修改记录</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
               </div>
               <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
@@ -1112,6 +1169,8 @@
         const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
         // 已验证事项时自动携带访问 token（主屏与副屏共享同源 localStorage）
         if (window.__GBL_AUTH_TOKEN__) headers["x-auth-token"] = window.__GBL_AUTH_TOKEN__;
+        // 操作人（用于修改履历），随请求一并提交；HTTP 头仅支持 ISO-8859-1，中文需编码
+        if (window.__GBL_OPERATOR__) headers["x-operator"] = encodeURIComponent(window.__GBL_OPERATOR__);
         const res = await fetch(API_BASE + path, { ...options, headers });
         const json = await res.json().catch(() => ({}));
         if (!res.ok || json.code !== 0) {
@@ -1168,6 +1227,10 @@
           return apiRequest(`/api/events/${eventId}/gifts`);
         }
 
+        getLogs(eventId) {
+          return apiRequest(`/api/events/${eventId}/logs`);
+        }
+
         async addGift(gift) {
           const data = await apiRequest("/api/gifts", {
             method: "POST",
@@ -1187,7 +1250,7 @@
           return apiRequest(`/api/gifts/${id}`, { method: "DELETE" });
         }
 
-        // 事项删除时由后端外键 ON DELETE CASCADE 级联清理，此处保留空实现兼容调用顺序
+        // 事项为软删除（后端置 is_deleted=1），礼金/设置数据保留；此处空实现兼容调用顺序
         async deleteGiftsByEventId(eventId) {
           return true;
         }
@@ -1203,7 +1266,7 @@
           });
         }
 
-        // 事项删除时由后端级联清理，空实现兼容
+        // 事项为软删除，设置数据保留；空实现兼容
         async deleteSettings(eventId) {
           return true;
         }
@@ -1252,9 +1315,14 @@
           const selectedEventId = ref(null);
           const currentEvent = ref(null);
           const currentPasswordHash = ref(null);
+          const operatorName = ref("");
 
           const gifts = ref([]);
+          const logs = ref([]);
           const lastAddedId = ref(null);
+          const currentPage = ref(1); // 当前页（从 1 开始），用于「本页人数 / 当页小计」
+          const currentStartIndex = ref(0); // 当前页第一条在 filteredGifts 中的索引（取自 swiper.activeIndex）
+          const swiperPerView = ref(12); // 当前每页条数（随断点变化，swiper 初始化后由 syncPageFromSwiper 同步真实值）
 
           const showEventSwitcher = ref(false);
           const swiperRef = ref(null);
@@ -1269,6 +1337,7 @@
             password: null,
             settings: null,
             stats: null,
+            history: null,
           });
 
           const eventForm = ref({});
@@ -1404,6 +1473,36 @@
             };
           });
 
+          // 与 swiper 断点一致的每页条数（swiper.slidesPerView 在部分版本上不可靠，故自算）
+          const getPerView = () => {
+            const dc = settingsForm.value.displayCount || 12;
+            const w = window.innerWidth || 1280;
+            if (w >= 1400) return dc;
+            if (w >= 1024) return Math.min(dc, 8);
+            if (w >= 640) return Math.min(dc, 6);
+            return Math.min(dc, 3);
+          };
+          // 当前页展示的礼金（用于「本页人数 / 当页小计」）：以 swiper.activeIndex 为起点切片，与实际可见卡片一致
+          const currentPageGifts = computed(() => {
+            const all = filteredGifts.value;
+            const pv = Math.max(1, swiperPerView.value || 1);
+            const start = Math.max(0, currentStartIndex.value || 0);
+            return all.slice(start, start + pv);
+          });
+          const pageSummary = computed(() => {
+            const amount = currentPageGifts.value.reduce((sum, g) => sum + Number(g.amount || 0), 0);
+            return { count: currentPageGifts.value.length, amount };
+          });
+          // 从 swiper 实例同步「当前页 / 每页条数」，供统计条显示
+          const syncPageFromSwiper = () => {
+            if (!swiperInstance) return;
+            const pv = Math.max(1, getPerView());
+            swiperPerView.value = pv;
+            const idx = Math.max(0, swiperInstance.activeIndex || 0);
+            currentStartIndex.value = idx;
+            currentPage.value = Math.max(1, Math.floor(idx / pv) + 1);
+          };
+
           const mainStyle = computed(() => {
             const fonts = settingsForm.value;
             const labelColor = fonts.fontLabel.color || null;
@@ -1502,6 +1601,8 @@
               window.__GBL_AUTH_TOKEN__ = null;
             }
             currentEvent.value = null;
+            operatorName.value = "";
+            setGlobalOperator("");
             currentPasswordHash.value = null;
             gifts.value = [];
             giftDetail.value = null;
@@ -1555,6 +1656,40 @@
             passwordContext.value = {};
           };
 
+          // 操作人：按事项持久化到 localStorage，写入全局供 apiRequest 读取（写入修改履历）
+          const operatorKey = (id) => `gbl:operator:${id}`;
+          const setGlobalOperator = (val) => {
+            window.__GBL_OPERATOR__ = (val || "").toString().trim();
+          };
+          const loadOperator = (eventId) => {
+            const v = eventId ? localStorage.getItem(operatorKey(eventId)) || "" : "";
+            operatorName.value = v;
+            setGlobalOperator(v);
+          };
+          const saveOperator = () => {
+            const id = currentEvent.value?.id;
+            if (!id) return;
+            const v = (operatorName.value || "").toString().trim();
+            localStorage.setItem(operatorKey(id), v);
+            setGlobalOperator(v);
+          };
+          watch(operatorName, saveOperator);
+
+          // 修改履历
+          const loadLogs = async () => {
+            if (!currentEvent.value) return;
+            try {
+              logs.value = (await dbService.getLogs(currentEvent.value.id)) || [];
+            } catch (e) {
+              console.error("加载履历失败:", e);
+              logs.value = [];
+            }
+          };
+          const handleShowHistory = async () => {
+            await loadLogs();
+            modals.history?.show();
+          };
+
           const handleUnlockEvent = async () => {
             if (!selectedEventId.value) return;
 
@@ -1566,6 +1701,7 @@
 
               const normalizedEvent = { ...event, style: Utils.normalizeTheme(event.style) };
               currentEvent.value = normalizedEvent;
+              loadOperator(normalizedEvent.id);
               await loadGifts(normalizedEvent.id);
 
               await dbService.setSession("lastEventId", normalizedEvent.id);
@@ -1686,7 +1822,7 @@
             if (!currentEvent.value) return;
 
             try {
-              await requestPassword(`确认删除? 这将永久删除 "${currentEvent.value.name}" 及其所有礼金记录!`);
+              await requestPassword(`确认删除事项 "${currentEvent.value.name}"？删除后不在列表显示，礼金与设置数据保留在数据库（可由管理员恢复）。`);
 
               await dbService.deleteGiftsByEventId(currentEvent.value.id);
               await dbService.deleteEvent(currentEvent.value.id);
@@ -1946,30 +2082,30 @@
                   }
                 },
               },
-              slidesPerView: "auto",
+              slidesPerView: Math.min(displayCount, 3),
+              slidesPerGroup: Math.min(displayCount, 3), // 一次翻一页：分组数 = 每页条数
               spaceBetween: 0,
               speed: 500,
               resistanceRatio: 0.65,
               effect: "slide",
-              freeMode: {
-                enabled: true,
-                momentum: true,
-                momentumRatio: 0.25,
-                momentumBounce: false,
-              },
+              freeMode: false, // 关闭自由滚动，确保按页吸附，不再一条条移动
               breakpoints: {
                 640: {
                   slidesPerView: Math.min(displayCount, 6),
+                  slidesPerGroup: Math.min(displayCount, 6),
                 },
                 1024: {
                   slidesPerView: Math.min(displayCount, 8),
+                  slidesPerGroup: Math.min(displayCount, 8),
                 },
                 1400: {
                   slidesPerView: displayCount,
+                  slidesPerGroup: displayCount,
                 },
               },
               on: {
                 slideChange() {
+                  syncPageFromSwiper();
                   pushToGuest();
                 },
               },
@@ -1987,6 +2123,7 @@
             if (virtualSlides.value.length < displayCount + 1) {
               swiperInstance.virtual.slides = virtualSlides.value;
               swiperInstance.virtual.update(true);
+              syncPageFromSwiper();
             } else {
               const startIndex = virtualSlides.value.length - displayCount;
               swiperInstance.virtual.removeAllSlides();
@@ -1995,8 +2132,8 @@
               swiperInstance.virtual.update(true);
               swiperInstance.virtual.prependSlide([...virtualSlides.value.slice(0, startIndex)].reverse());
               setTimeout(() => {
-                console.log();
                 swiperInstance.slideTo(targetIndex, 0);
+                syncPageFromSwiper();
               }, 150);
             }
 
@@ -2022,6 +2159,8 @@
           const updatePageSize = () => {
             if (swiperInstance) {
               swiperInstance.update();
+              // 断点变化会改变每页条数，下一帧同步当前页统计
+              nextTick(() => syncPageFromSwiper());
             }
           };
 
@@ -2116,8 +2255,12 @@
             try {
               const formData = new FormData();
               formData.append("file", file);
+              // 上传需鉴权：携带访问 token（FormData 不走 apiRequest，手动补头，且不设 Content-Type 让浏览器带 boundary）
+              const uploadHeaders = {};
+              if (window.__GBL_AUTH_TOKEN__) uploadHeaders["x-auth-token"] = window.__GBL_AUTH_TOKEN__;
               const res = await fetch(API_BASE + "/api/upload/background", {
                 method: "POST",
+                headers: uploadHeaders,
                 body: formData,
               });
               const json = await res.json().catch(() => ({}));
@@ -2159,8 +2302,12 @@
             try {
               const formData = new FormData();
               formData.append("file", file);
+              // 上传需鉴权：携带访问 token（FormData 不走 apiRequest，手动补头，且不设 Content-Type 让浏览器带 boundary）
+              const uploadHeaders = {};
+              if (window.__GBL_AUTH_TOKEN__) uploadHeaders["x-auth-token"] = window.__GBL_AUTH_TOKEN__;
               const res = await fetch(API_BASE + "/api/upload/qr", {
                 method: "POST",
+                headers: uploadHeaders,
                 body: formData,
               });
               const json = await res.json().catch(() => ({}));
@@ -2219,7 +2366,7 @@
             modals.stats?.show();
           };
 
-          const handleExportExcel = () => {
+          const handleExportExcel = async () => {
             if (!gifts.value.length) {
               alert("暂无数据可导出");
               return;
@@ -2271,6 +2418,25 @@
               XLSX.utils.book_append_sheet(wb, wsGift, "礼品清单");
             }
 
+            // 追加「修改履历」工作表（失败不影响主表导出）
+            try {
+              const logList = (await dbService.getLogs(currentEvent.value.id)) || [];
+              if (logList.length) {
+                const logRows = logList.map((l, index) => ({
+                  序号: index + 1,
+                  修改时间: Utils.formatDateTime(l.time),
+                  姓名: l.name,
+                  修改内容: l.content,
+                  操作人: l.operator || "",
+                }));
+                const wsLog = XLSX.utils.json_to_sheet(logRows);
+                wsLog["!cols"] = [{ wch: 6 }, { wch: 20 }, { wch: 12 }, { wch: 80 }, { wch: 12 }];
+                XLSX.utils.book_append_sheet(wb, wsLog, "修改履历");
+              }
+            } catch (e) {
+              console.error("导出履历失败:", e);
+            }
+
             XLSX.writeFile(wb, `${currentEvent.value.name}_礼金导出.xlsx`);
           };
 
@@ -2281,10 +2447,15 @@
             }
 
             const fonts = settingsForm.value;
+            const isSolemn = appBodyClass.value === "theme-solemn";
             const pdfOptions = {
               itemsPerPage: settingsForm.value.displayCount || 12,
               page: {
-                backgroundImage: fonts.background || "none",
+                // 肃穆灰：所有页不要背景（白底）；喜庆红：保留红底，但最后一页不要背景
+                backgroundColor: isSolemn ? "#ffffff" : "#FFD4D4",
+                backgroundImage: isSolemn ? null : (fonts.background || "none"),
+                noBackgroundAll: isSolemn,
+                lastPageNoBackground: !isSolemn,
               },
               name: {
                 fontFamily: fonts.fontName.family || null,
@@ -2312,7 +2483,21 @@
               chineseAmountText: Utils.amountToChinese(g.amount),
             }));
 
-            const pdfUrl = await pdfGenerator.configure(pdfOptions).setData(data).preview();
+            // 履历以表格形式追加在 PDF 末尾（失败不影响主表导出）
+            let historyData = [];
+            try {
+              const logList = (await dbService.getLogs(currentEvent.value.id)) || [];
+              historyData = logList.map((l) => ({
+                time: Utils.formatDateTime(l.time),
+                name: l.name,
+                content: l.content,
+                operator: l.operator || "",
+              }));
+            } catch (e) {
+              console.error("加载履历失败:", e);
+            }
+
+            const pdfUrl = await pdfGenerator.configure(pdfOptions).setData(data).setHistory(historyData).preview();
             const link = document.createElement("a");
             link.href = pdfUrl;
             const fileName = `${currentEvent.value.name}_礼金数据.pdf`;
@@ -2338,6 +2523,7 @@
               },
               { selector: "#settingsModal", key: "settings" },
               { selector: "#statsModal", key: "stats" },
+              { selector: "#historyModal", key: "history" },
             ];
 
             modalConfigs.forEach((config) => {
@@ -2365,6 +2551,7 @@
                   window.__GBL_AUTH_TOKEN__ = storedToken;
                   currentEvent.value = event;
                   currentPasswordHash.value = "restored"; // 仅作已验证标记，不再依赖密码 hash
+                  loadOperator(event.id);
                   await loadGifts(event.id);
                 }
               }
@@ -2426,6 +2613,7 @@
             const ev = currentEvent.value;
             if (!ev) return null;
             const gc = Utils.normalizeGuestConfig(settingsForm.value.guestConfig);
+            // 推送给副屏的礼金列表：带 updatedAt，供副屏按「最后被修改的人」排序与同名筛选
             const list = (gifts.value || []).map((g) => ({
               id: g.id,
               name: g.name || "",
@@ -2434,7 +2622,16 @@
               amountChinese: Utils.amountToChinese(g.amount),
               gift: (g.remarkData && g.remarkData.gift) || "",
               createdAt: g.createdAt || null,
+              updatedAt: g.updatedAt || null,
             }));
+            // 副屏展示「最后被修改的人」：按 updatedAt 取最新修改记录，用于高亮与同名筛选
+            const newestItem = list.length
+              ? [...list].sort((a, b) => {
+                  const ta = new Date(a.updatedAt || a.createdAt || 0).getTime();
+                  const tb = new Date(b.updatedAt || b.createdAt || 0).getTime();
+                  return tb - ta || b.id - a.id;
+                })[0]
+              : null;
             return {
               type: "sync",
               eventId: ev.id,
@@ -2442,7 +2639,7 @@
               theme: Utils.normalizeTheme(ev.style),
               label: appBodyClass.value === "theme-solemn" ? "礼金" : "贺礼",
               gifts: list,
-              newestId: list.length ? list[list.length - 1].id : null,
+              newestId: newestItem ? newestItem.id : null, // 副屏高亮最后修改的那条记录
               guestConfig: gc,
               background: settingsForm.value.background || "",
               totalAmount: stats.value?.totalAmount || 0,
@@ -2625,6 +2822,7 @@
             paymentStats,
             statsFilteredGifts,
             statsFilteredSummary,
+            pageSummary,
             mainStyle,
 
             handleUnlockEvent,
@@ -2654,6 +2852,9 @@
             saveVoicePref,
 
             handleShowStats,
+            handleShowHistory,
+            logs,
+            operatorName,
 
             handleExportExcel,
             handleExportPDF,

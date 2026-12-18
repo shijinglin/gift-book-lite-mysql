@@ -41,7 +41,8 @@ router.put(
   asyncHandler(async (req, res) => {
     const { displayCount, fontName, fontLabel, fontAmount, background, guestConfig } = req.body || {};
 
-    const [[event]] = await pool.query('SELECT id FROM events WHERE id = ?', [req.params.eventId]);
+    // 已软删除的事项视为不存在，不允许保存其设置
+    const [[event]] = await pool.query('SELECT id FROM events WHERE id = ? AND is_deleted = 0', [req.params.eventId]);
     if (!event) return fail(res, '事项不存在', 404, 404);
 
     const display = Math.max(1, Math.min(24, Number(displayCount) || 12));

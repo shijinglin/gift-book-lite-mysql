@@ -55,74 +55,78 @@ CREATE DATABASE IF NOT EXISTS app_giftbook
   DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE app_giftbook;
 
--- 事项
-CREATE TABLE events (
-  id            BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  name          VARCHAR(100)    NOT NULL,
-  password_hash VARCHAR(64)     NOT NULL,           -- SHA-256 hex
-  style         VARCHAR(16)     NOT NULL DEFAULT 'festive', -- festive | solemn
-  created_at    DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at    DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+-- 事项（礼簿）
+CREATE TABLE IF NOT EXISTS events (
+  id            BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '事项主键',
+  name          VARCHAR(100)    NOT NULL                COMMENT '事项名称',
+  password_hash VARCHAR(64)     NOT NULL                COMMENT '管理密码 SHA-256 hex（前端 crypto.subtle 哈希）',
+  style         VARCHAR(16)     NOT NULL DEFAULT 'festive' COMMENT '主题：festive 喜庆红 / solemn 肃穆灰',
+  is_deleted    TINYINT(1)      NOT NULL DEFAULT 0      COMMENT '软删除标志：0 正常，1 已删除（保留原数据，列表/详情默认过滤）',
+  deleted_at    DATETIME        DEFAULT NULL            COMMENT '软删除时间',
+  created_at    DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  updated_at    DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (id),
+  KEY idx_is_deleted (is_deleted)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='事项（礼簿）';
 
 -- 礼金记录
-CREATE TABLE gifts (
-  id         BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  event_id   BIGINT UNSIGNED NOT NULL,
-  name       VARCHAR(100)    NOT NULL,
-  amount     DECIMAL(12,2)   NOT NULL,
-  type       VARCHAR(16)     NOT NULL DEFAULT '现金',
-  remark     VARCHAR(255)    NOT NULL DEFAULT '',
-  created_at DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+CREATE TABLE IF NOT EXISTS gifts (
+  id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '礼金记录主键',
+  event_id    BIGINT UNSIGNED NOT NULL                COMMENT '所属事项 id',
+  name        VARCHAR(100)    NOT NULL                COMMENT '送礼人姓名',
+  amount      DECIMAL(12,2)   NOT NULL                COMMENT '礼金金额（元）',
+  type        VARCHAR(16)     NOT NULL DEFAULT '现金'  COMMENT '收款方式：现金 / 微信 / 支付宝 / 其他',
+  remark      VARCHAR(255)    NOT NULL DEFAULT ''      COMMENT '备注（纯文本）',
+  remark_data JSON            DEFAULT NULL            COMMENT '结构化备注 JSON：{gift,relation,phone,address,custom}',
+  created_at  DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '录入时间',
+  updated_at  DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '最后修改时间（副屏据此取最后修改人）',
   PRIMARY KEY (id),
   KEY idx_event_id (event_id),
   CONSTRAINT fk_gifts_event FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='礼金记录';
 
--- 事项设置（字体 / 展示数量；背景图存文件或对象存储，仅存 URL/标识）
-CREATE TABLE settings (
-  event_id      BIGINT UNSIGNED NOT NULL,
-  display_count TINYINT UNSIGNED NOT NULL DEFAULT 12,
-  font_name     JSON            NOT NULL,   -- {family,size,color}
-  font_label    JSON            NOT NULL,
-  font_amount   JSON            NOT NULL,
-  background    VARCHAR(255)    DEFAULT NULL, -- 背景图 URL 或资源标识
-  updated_at    DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+-- 礼金修改履历（增 / 删 / 改，含操作人与时间，便于对账追溯）
+CREATE TABLE IF NOT EXISTS gift_logs (
+  id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '履历主键',
+  event_id    BIGINT UNSIGNED NOT NULL                COMMENT '所属事项 id',
+  gift_id     BIGINT UNSIGNED DEFAULT NULL            COMMENT '关联礼金 id（仅索引不建外键，物理删礼金后履历仍可追溯）',
+  name        VARCHAR(100)    NOT NULL                COMMENT '送礼人姓名（履历快照）',
+  action      VARCHAR(16)     NOT NULL                COMMENT '操作类型：create 新增 / update 修改 / delete 删除',
+  content     VARCHAR(1000)   NOT NULL                COMMENT '变更内容可读描述',
+  operator    VARCHAR(100)    NOT NULL DEFAULT ''      COMMENT '操作人',
+  created_at  DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '操作时间',
+  PRIMARY KEY (id),
+  KEY idx_event_id (event_id),
+  KEY idx_gift_id (gift_id),
+  CONSTRAINT fk_gift_logs_event FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='礼金修改履历';
+
+-- 事项设置（字体 / 展示数量 / 背景图 / 副屏配置；背景图存服务器，仅持久化 URL）
+CREATE TABLE IF NOT EXISTS settings (
+  event_id      BIGINT UNSIGNED NOT NULL                COMMENT '所属事项 id（主键，一事项一行）',
+  display_count TINYINT UNSIGNED NOT NULL DEFAULT 12    COMMENT '单屏展示卡片数量（1-24）',
+  font_name     JSON            NOT NULL                COMMENT '姓名字体配置 {family,size,color}',
+  font_label    JSON            NOT NULL                COMMENT '标签字体配置 {family,size,color}',
+  font_amount   JSON            NOT NULL                COMMENT '金额字体配置 {family,size,color}',
+  background    VARCHAR(255)    DEFAULT NULL            COMMENT '背景图 URL',
+  guest_config  JSON            DEFAULT NULL            COMMENT '副屏配置 JSON：{wechatQrcode,alipayQrcode,customText}',
+  updated_at    DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   PRIMARY KEY (event_id),
   CONSTRAINT fk_settings_event FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='事项设置';
 ```
 
 > `session`（`lastEventId` / `currentPasswordHash`）属于单端会话状态，无需上云，保留在客户端（`localStorage` / `wx.setStorageSync`）即可，不建表。
 
-### 1.5 增量迁移（已部署的旧库）
+### 1.5 数据模型
 
-`schema.sql` 的建表语句已包含以下新列，**全新部署无需额外操作**。若数据库为此前已部署、缺少新列的旧库，请手动执行：
-
-```sql
-USE app_giftbook;
-
--- 礼金结构化备注（礼品 / 关系 / 电话 / 住址 / 自定义）
-ALTER TABLE gifts
-  ADD COLUMN remark_data JSON DEFAULT NULL AFTER remark;
-
--- 副屏配置（隐私开关 / 收款二维码 / 自定义文字 / 布局）
-ALTER TABLE settings
-  ADD COLUMN guest_config JSON DEFAULT NULL AFTER background;
-```
-
-> 两列均允许 `NULL` / 默认空，旧数据不受影响；列缺失时旧记录的 `remarkData` / `guestConfig` 会在前端回退为默认值。
-
-### 1.6 数据模型
-
-数据库 `app_giftbook`（字符集 `utf8mb4`）共 3 张表：
+数据库 `app_giftbook`（字符集 `utf8mb4`）共 4 张表：
 
 | 表 | 主键 | 索引 / 外键 | 字段 |
 |----|------|------------|------|
-| `events` | `id`（自增） | — | `name`, `password_hash`（SHA-256 hex）, `style`（festive / solemn）, `created_at`, `updated_at` |
+| `events` | `id`（自增） | `idx_is_deleted`（软删除过滤） | `name`, `password_hash`（SHA-256 hex）, `style`（festive / solemn）, `is_deleted`（0 正常 / 1 已删，软删除）, `deleted_at`（软删除时间）, `created_at`, `updated_at` |
 | `gifts` | `id`（自增） | `event_id` 索引；外键 → `events(id)` ON DELETE CASCADE | `event_id`, `name`, `amount`（DECIMAL）, `type`, `remark`, `remark_data`（JSON，结构化礼品备注）, `created_at`, `updated_at` |
+| `gift_logs` | `id`（自增） | `event_id` / `gift_id` 索引；外键 → `events(id)` ON DELETE CASCADE | `event_id`, `gift_id`, `name`, `action`（create / update / delete）, `content`（修改内容可读描述）, `operator`（操作人）, `created_at` |
 | `settings` | `event_id`（主键） | 外键 → `events(id)` ON DELETE CASCADE | `display_count`, `font_name`（JSON）, `font_label`（JSON）, `font_amount`（JSON）, `background`（背景图 URL）, `guest_config`（JSON，副屏配置）, `updated_at` |
 
 > 后端通过 `mappers.js` 把下划线列映射为前端驼峰字段（`passwordHash` / `eventId` / `createdAt` 等），时间转 ISO 字符串，`amount` 转 Number。
@@ -166,7 +170,7 @@ gift-book-lite-mysql/
   - 支持创建多个独立事项（婚礼、寿宴、丧礼等），事项间数据完全隔离。
   - 每个事项设置独立管理密码，密码以 **SHA-256**（`crypto.subtle`）哈希存储。
   - 事项支持两种主题：`喜庆红`（festive）与 `肃穆灰`（solemn），切换主题时自动重置默认字体与背景。
-  - 事项可编辑（名称 / 主题 / 密码）、删除（删除时级联清理其礼金与设置）。
+  - 事项可编辑（名称 / 主题 / 密码）、**软删除**（置 `is_deleted=1` 并记录删除时间，礼金 / 设置 / 履历数据全部保留，列表与详情不再显示；数据库把对应行 `is_deleted` 改回 0、`deleted_at` 置 NULL 即可恢复）。
   - 进入事项、编辑事项、删除事项、删除礼金均需密码二次确认。
   - 会话自动重连：验证事项密码后获取访问 token 并本地缓存，刷新后自动恢复（可通过“切换事项”登出清除）。
 
@@ -176,6 +180,7 @@ gift-book-lite-mysql/
   - 支持新增、编辑、查看详情、删除；新增 / 编辑后列表自动刷新并高亮最新记录。
   - 校验：姓名非空；金额不能为负数，且仅当收款方式为「其他」时允许为 `0`（只送礼未送钱），其余方式必须为正数；新增时若已存在「同名 + 同金额」记录会弹确认，避免重复录入。
   - 新增成功后可选 **语音播报**（Web Speech API，朗读姓名与中文大写金额），开关在「礼簿设置 → 录入提示」，偏好存本地。
+  - **修改履历**：礼金的新增 / 修改 / 删除均自动记录到 `gift_logs`（修改时间、姓名、「字段：旧值 → 新值」的变更内容、操作人），可在礼金详情弹窗点「修改履历」查看；导出 Excel / PDF 时自动附带履历，便于现场对账与事后追溯。
 
 - **礼簿展示**
   - 基于 **Swiper 虚拟长列表** 渲染竖排礼簿卡片，性能适应大量记录。
@@ -183,12 +188,15 @@ gift-book-lite-mysql/
   - 单屏展示列数可配置（1–24），按断点（640 / 1024 / 1400）自适应。
   - 占位卡片点击可快速新增礼金；数据卡片点击查看详情。
   - 一键 **全屏** 展示，适合大屏 / 现场投屏。
+  - **整页翻页**：左右箭头一次翻一整页（按断点自适应每页 3 / 6 / 8 / 12 条），不再逐条滑动，吸附定位便于现场翻看。
+  - 顶部统计条除总人数 / 总金额外，实时显示 **本页人数** 与 **当页小计金额**，随翻页同步变化，方便核对当前页账目。
 
 - **副屏展示（第二屏幕）**
   - 主屏「操作 → 开启副屏」打开 `guest-screen.html`，URL 携带 `eventId`（与主屏同源，由后端托管），刷新或直接访问均能自拉渲染。
   - 鉴权：主屏验证事项密码后签发访问 token（存 `localStorage`，与副屏同源共享），副屏凭 token 自拉礼金与设置；**主屏未验证密码前，副屏 URL 不显示任何礼金数据**（提示未授权）。主屏数据变更仍通过 `postMessage` 实时推送到副屏覆盖渲染。
-  - 副屏以表格形式展示（列与礼金录入界面一致：序号 / 姓名 / 大写金额 / 金额 / 收款方式 / 礼品备注），仅显示最后 12 条记录；顶部展示事项标题与合计人数金额，底部展示收款二维码与自定义文字。
-  - 隐私模式：以最后一条（最新）记录的姓名为准，**同名的所有记录均显示全名**，其余姓名脱敏（保留首字）。
+  - 副屏分左右布局：左侧约 1/3 宽竖排展示收款二维码（微信在上、支付宝在下）；右侧展示礼金竖排卡片（样式与主屏礼簿一致：姓名 / 贺礼(或礼金) / 中文大写金额 / 数字金额，礼品显示在卡片底部）。
+  - 右侧只显示**最后被修改的人**的礼金记录：按 `updatedAt` 取最近一次被新增 / 修改的那条记录的姓名，该姓名的**所有同名记录**均展示，不同名隐藏；主屏每次保存后通过 `postMessage` 实时刷新副屏（副屏未开启时保存不报错），副屏也可凭 token 自拉接口兜底渲染。
+  - 抬头显示「事项名称 - 自定义文字」（用半角减号连接，前后各一个空格）；副屏不再显示总人数与合计金额。
   - 副屏右上角一键全屏，适配现场大屏 / 投影。
 
 - **筛选与排序**
@@ -202,20 +210,21 @@ gift-book-lite-mysql/
   - 统计弹窗内支持按姓名 / 备注二次搜索与按收款方式筛选，并展示筛选后的汇总。
 
 - **导出**
-  - 导出 **Excel**（`.xlsx`，主表含序号、姓名、金额、大写金额、收款方式、礼品、关系、电话、住址、备注、录入时间及总计行；存在礼品备注时自动附加「礼品清单」工作表）—— 基于 SheetJS。
-  - 导出 **PDF**（按当前主题 / 字体 / 背景 / 单屏数量分页排版）—— 基于 jsPDF + html2canvas，逻辑封装于 `dist/js/GiftListPDF.js`。
+  - 导出 **Excel**（`.xlsx`，主表含序号、姓名、金额、大写金额、收款方式、礼品、关系、电话、住址、备注、录入时间及总计行；存在礼品备注时自动附加「礼品清单」工作表；存在修改履历时自动附加「修改履历」工作表）—— 基于 SheetJS。
+  - 导出 **PDF**（按当前主题 / 字体 / 背景 / 单屏数量分页排版）—— 基于 jsPDF + html2canvas，逻辑封装于 `dist/js/GiftListPDF.js`；导出背景随主题控制：**喜庆红**仅最后一页（含总计）为白底、其余页保留主题红底，**肃穆灰**全部页为白底；存在修改履历时，礼金页后自动追加履历分页。
 
 - **礼簿设置**
   - 自定义背景图：上传后存服务器（URL 持久化到 MySQL），前端经 **Cache API** 缓存（`giftbook-images-v1`），可清除恢复默认图。
   - 字体设置：姓名字体 / 标签字体 / 金额字体，支持字体族、字号（14–96px）、颜色；支持通过 **Font Access API** 读取本地字体列表。
   - 单屏展示数量（1–24）。
   - 所有设置按事项独立保存。
-  - **副屏配置**：上传支付宝 / 微信收款二维码（存服务器，URL 持久化到 MySQL），填写副屏底部自定义文字，开启隐私模式（副屏以最新一条记录的姓名为准，同名记录全部显示全名，其余姓名脱敏）。
+  - **副屏配置**：上传支付宝 / 微信收款二维码（存服务器，URL 持久化到 MySQL），填写副屏抬头自定义文字（显示在事项名称之后，用「 - 」连接）。
   - **录入提示**：语音播报开关，偏好本地存储。
 
 - **安全与体验**
   - 禁用右键菜单、禁用 F12 / Ctrl+Shift+I 等开发者工具快捷键。
   - 首次加载 Loading 遮罩；窗口尺寸 / 横竖屏变化时自动刷新分页布局。
+  - **主题样式一致**：顶部统计角标、修改履历弹窗、PDF 导出样式均跟随当前主题（喜庆红 / 肃穆灰），不会出现喜庆主题下显示肃穆灰控件的错配。
 
 ### 微信小程序（`wechat-miniprogram/`）
 
@@ -258,7 +267,7 @@ server/
 ├── .env.example          # 复制为 .env 并填写 MySQL 连接
 ├── .gitignore
 ├── sql/
-│   └── schema.sql        # 建库建表 DDL（events / gifts / settings）
+│   └── schema.sql        # 建库建表 DDL（events 含软删除字段 / gifts / gift_logs 履历 / settings）
 ├── uploads/              # 背景图上传目录（静态暴露在 /uploads）
 └── src/
     ├── index.js          # Express 入口
@@ -266,19 +275,22 @@ server/
     ├── db.js             # mysql2 连接池
     ├── initDb.js         # 执行 schema.sql 初始化数据库
     ├── routes/
-    │   ├── events.js     # 事项 CRUD
-    │   ├── gifts.js      # 礼金 CRUD + 按事项查询
+    │   ├── events.js     # 事项 CRUD（软删除）
+    │   ├── gifts.js      # 礼金 CRUD + 按事项查询（增删改写履历）
+    │   ├── logs.js       # 礼金修改履历查询
     │   ├── settings.js   # 事项设置读写（upsert）
     │   └── upload.js     # 背景图上传（multer）
     └── utils/
         ├── response.js   # 统一响应 { code, message, data }
         ├── asyncHandler.js
+        ├── auth.js       # 访问 token 校验中间件
+        ├── giftLog.js    # 礼金履历：快照 / 差异描述 / 写日志 / 操作人解析
         └── mappers.js    # 数据行 -> 前端驼峰对象
 ```
 
 ### 5.2 API 一览
 
-统一返回 `{ code, message, data }`，`code=0` 为成功。前端 `DatabaseService` / store 的方法与下方 API 一一对应（事项删除由外键级联完成，无独立接口）。
+统一返回 `{ code, message, data }`，`code=0` 为成功。前端 `DatabaseService` / store 的方法与下方 API 一一对应（事项删除为软删除，保留礼金 / 设置 / 履历数据）。
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
@@ -286,12 +298,13 @@ server/
 | GET | `/api/events/:id` | 单个事项 |
 | POST | `/api/events` | 新建事项 `{ name, passwordHash, style }` |
 | PUT | `/api/events/:id` | 更新事项 |
-| DELETE | `/api/events/:id` | 删除事项（级联删除礼金/设置） |
+| DELETE | `/api/events/:id` | 删除事项（软删除，保留礼金/设置/履历数据） |
 | POST | `/api/events/:id/verify` | 验证事项管理密码，成功返回 12h 访问 token `{ token, expireAt }` |
 | GET | `/api/events/:id/gifts` | 某事项的礼金列表 |
 | POST | `/api/gifts` | 新建礼金 `{ eventId, name, amount, type, remark }` |
 | PUT | `/api/gifts/:id` | 更新礼金 |
 | DELETE | `/api/gifts/:id` | 删除礼金 |
+| GET | `/api/events/:id/logs` | 礼金修改履历（增/删/改，含操作人与时间，便于对账追溯） |
 | GET | `/api/events/:id/settings` | 事项设置（无则 `data:null`） |
 | PUT | `/api/events/:id/settings` | 保存设置（upsert），含 `background` 字段 |
 | POST | `/api/upload/background` | 上传背景图（表单字段 `file`），返回 `{ url }` |
@@ -419,22 +432,6 @@ docker compose -f docker-compose.prod.yml restart      # 重启
 更新发布：重新 `git pull` + `docker build` 出新版本镜像后，把 `docker-compose.prod.yml` 里的 `image` tag 改成新版本，再执行 `up -d` 即可滚动重建容器。
 
 > 生产环境建议外层用 Nginx 反向代理终止 HTTPS，转发到 `127.0.0.1:8080`（或 `APP_PORT`）；后端已开启 `trust proxy`，反代正确转发 `X-Forwarded-Proto` 时，背景图返回的 URL 会自动使用 https。
-
----
-
-## 八、将来扩展方向建议
-
-以下为后续可考虑的演进方向（当前未实现，供规划参考）：
-
-1. ~~**物品登记**~~ ✅ 已实现：结构化礼品备注（礼品 / 关系 / 电话 / 住址 / 自定义）+ Excel「礼品清单」工作表。
-2. ~~**副屏展示**~~ ✅ 已实现：`guest-screen.html` 副屏 + 同源 `postMessage` 实时同步，支持隐私脱敏与全屏。
-3. **用户体系与多租户**：引入登录鉴权（账号 / 微信授权），事项归属到用户，支持多用户隔离与协作——商用多客户场景的关键前提。
-4. **密码哈希后端化**：从前端 SHA-256 透传升级为后端 `bcrypt` / `argon2` 加盐哈希，提升抗彩虹表与暴力破解能力。
-5. **背景图迁对象存储**：把上传文件从宿主机卷迁移到 OSS / COS / 七牛等对象存储，便于水平扩展与 CDN 加速。
-6. **小程序导出能力**：目前小程序 Excel / PDF 导出为占位，可接入云函数或第三方服务实现完整导出。
-7. **旧数据迁移工具**：提供浏览器端「导出 IndexedDB → JSON」+ 后端「批量导入」的一键迁移工具，降低老用户切换成本。
-8. **数据备份与归档**：增加定时全量备份、按事项导出归档的能力，满足商用数据安全要求。
-9. **操作审计日志**：记录礼金的增删改操作人与时间，便于对账与追溯。
 
 ---
 

@@ -70,7 +70,7 @@
           <view>
             <view class="event-name">{{item.name}}</view>
             <view class="event-desc">
-              {{ item.style === 'solemn' ? '肃穆主题' : '喜庆主题' }} · {{ item.passwordHash ? '已加锁' : '未加锁' }}
+              {{ item.style === 'solemn' ? '肃穆主题' : '喜庆主题' }} · {{ unlockedEvents[item.id] ? '已验证' : '未验证' }}
             </view>
           </view>
           <view class="event-action-group">
@@ -78,7 +78,7 @@
             <button class="btn btn-ghost" size="mini" data-id="{{item.id}}" bindtap="handleEditEventTap">编辑</button>
             <button class="btn btn-ghost" size="mini" data-id="{{item.id}}" bindtap="handleDeleteEventTap">删除</button>
             <button
-              wx:if="{{item.passwordHash && !unlockedEvents[item.id]}}"
+              wx:if="{{!unlockedEvents[item.id]}}"
               class="btn btn-secondary"
               size="mini"
               data-id="{{item.id}}"

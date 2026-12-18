@@ -29,7 +29,8 @@ const STORAGE_KEYS = {
   EVENTS: "giftbook.events",
   GIFTS: "giftbook.gifts",
   SETTINGS: "giftbook.settings",
-  SESSION: "giftbook.session"
+  SESSION: "giftbook.session", // 保留兼容键；解锁态现由 TOKENS 驱动
+  TOKENS: "giftbook.tokens" // 按 eventId 存 { token, expireAt }，verify 通过后写入
 };
 
 const THEMES = {
