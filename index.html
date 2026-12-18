@@ -2451,11 +2451,11 @@
             const pdfOptions = {
               itemsPerPage: settingsForm.value.displayCount || 12,
               page: {
-                // 肃穆灰：所有页不要背景（白底）；喜庆红：保留红底，但最后一页不要背景
+                // 肃穆灰：所有礼金页不要背景（白底）；喜庆红：所有礼金页（含最后一页）均保留红底。履历页白底由 GiftListPDF 自身 CSS 控制
                 backgroundColor: isSolemn ? "#ffffff" : "#FFD4D4",
                 backgroundImage: isSolemn ? null : (fonts.background || "none"),
                 noBackgroundAll: isSolemn,
-                lastPageNoBackground: !isSolemn,
+                lastPageNoBackground: false,
               },
               name: {
                 fontFamily: fonts.fontName.family || null,

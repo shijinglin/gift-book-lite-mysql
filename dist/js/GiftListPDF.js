@@ -8,7 +8,7 @@ const GiftListPDF = (function() {
         let _config = {
             itemsPerPage: 12, 
             fontFamily: "'KaiTi', 'SimSun', serif",
-            // 背景控制开关：noBackgroundAll=全部礼金页去背景（肃穆灰）；lastPageNoBackground=仅最后一页去背景（喜庆红），均渲染为白底
+            // 背景控制开关：noBackgroundAll=全部礼金页去背景（肃穆灰，白底）；lastPageNoBackground 已停用（喜庆红礼金页含最后一页均保留背景），履历页白底由 .gift-pdf-history-page 自身控制
             page: { backgroundColor: '#FFD4D4', backgroundImage: null, borderColor: 'transparent', borderWidth: '0px', innerBackgroundColor: 'transparent', noBackgroundAll: false, lastPageNoBackground: false },
             name: { fontFamily: null, color: '#000000', fontSize: 40, letterSpacing: '8px' },
             label: { text: '贺 礼', fontFamily: null, color: '#FF6B6B', fontSize: 50, letterSpacing: '10px' },
@@ -97,9 +97,9 @@ const GiftListPDF = (function() {
                     font-weight: bold;
                 }
 
-                /* 修改履历页（复用 .gift-pdf-page 以便被 _createPdf 拾取） */
-                .gift-pdf-history-page { background-color: #ffffff; }
-                /* 无背景页（白底）：肃穆灰全部礼金页 / 喜庆红最后一页 */
+                /* 修改履历页（复用 .gift-pdf-page 以便被 _createPdf 拾取）：强制白底且无背景图，覆盖喜庆红的红底/背景图 */
+                .gift-pdf-history-page { background-color: #ffffff !important; background-image: none !important; }
+                /* 无背景页（白底）：肃穆灰全部礼金页（lastPageNoBackground 已停用，保留仅为兼容） */
                 .gift-pdf-page-no-bg { background-color: #ffffff !important; background-image: none !important; }
                 .gift-pdf-history-title { font-size: 26px; font-weight: bold; text-align: center; padding: 6px 0 12px; font-family: ${_config.name.fontFamily || _config.fontFamily}; color: #000000; }
                 .gift-pdf-history-table-wrap { flex: 1; width: 100%; overflow: hidden; }
