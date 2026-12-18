@@ -143,7 +143,7 @@ gift-book-lite-mysql/
 │   ├── css/                    # bootstrap / bootstrap-icons / swiper 样式
 │   ├── js/                     # vue / xlsx / bootstrap / swiper / jspdf / html2canvas
 │   │                            #   + GiftListPDF.js（PDF 生成）、draggableDirective.js
-│   ├── img/bg.jpg              # 默认背景图
+│   ├── img/                  # 内置背景图：bg.jpg（喜庆红）、bg2.jpg（肃穆灰）
 │   └── css/fonts/              # 图标字体
 ├── server/                     # 后端服务（Node + Express + mysql2），同域托管前端
 ├── docs/
@@ -211,7 +211,7 @@ gift-book-lite-mysql/
 
 - **导出**
   - 导出 **Excel**（`.xlsx`，主表含序号、姓名、金额、大写金额、收款方式、礼品、关系、电话、住址、备注、录入时间及总计行；存在礼品备注时自动附加「礼品清单」工作表；存在修改履历时自动附加「修改履历」工作表）—— 基于 SheetJS。
-  - 导出 **PDF**（按当前主题 / 字体 / 背景 / 单屏数量分页排版）—— 基于 jsPDF + html2canvas，逻辑封装于 `dist/js/GiftListPDF.js`；导出背景随主题控制：**喜庆红**仅最后一页（含总计）为白底、其余页保留主题红底，**肃穆灰**全部页为白底；存在修改履历时，礼金页后自动追加履历分页。
+  - 导出 **PDF**（按当前主题 / 字体 / 背景 / 单屏数量分页排版）—— 基于 jsPDF + html2canvas，逻辑封装于 `dist/js/GiftListPDF.js`；礼金页背景随主题固定：**喜庆红**用 `dist/img/bg.jpg`、**肃穆灰**用 `dist/img/bg2.jpg`，含最后一页均保留背景；存在修改履历时，礼金页后自动追加履历分页，**履历页（无论多少页）一律白底、无背景图**，仅保留基础表格（修改时间 / 姓名 / 修改内容 / 操作人）。
 
 - **礼簿设置**
   - 自定义背景图：上传后存服务器（URL 持久化到 MySQL），前端经 **Cache API** 缓存（`giftbook-images-v1`），可清除恢复默认图。
@@ -230,8 +230,8 @@ gift-book-lite-mysql/
 
 - 单页面架构（`pages/index`），通过布尔状态控制各类自制弹窗（事项表单、礼金表单、礼金详情、设置、统计、密码确认），避免多页面跳转。
 - 数据层封装于 `utils/`：
-  - `storage.js`：`EventStore` / `GiftStore` / `SettingStore` 走后端 API（`wx.request`），`SessionStore` 保持本地 `wx.setStorageSync`（会话不上云）。
-  - `api.js`：统一封装 `wx.request` / `wx.uploadFile`，解析 `{ code, message, data }`。
+  - `storage.js`：`EventStore` / `GiftStore` / `SettingStore` 走后端 API（`wx.request`）；`SessionStore` 按事项缓存后端 `verify` 签发的访问 token（`wx.setStorageSync`，token 不上云），解锁 / 重连均以是否持有有效 token 为准。
+  - `api.js`：统一封装 `wx.request` / `wx.uploadFile`，解析 `{ code, message, data }`；持有 token 时自动携带 `x-auth-token`，401/403 清理 token 并通知页面重新验证。
   - `constants.js`：支付方式、主题、默认字体 / 默认设置、`API_BASE_URL`（后端地址）。
   - `utils.js`：金额格式化、中文大写、主题规范化、字体约束、`sha256`（与 Web 端 `crypto.subtle` 结果一致，保证两端密码互通）。
 - 功能与 Web 端一致：事项增删改查 + 密码锁、礼金 CRUD、筛选排序、统计、设置（背景图通过上传接口存服务器，返回 URL 持久化）。
@@ -307,10 +307,11 @@ server/
 | GET | `/api/events/:id/logs` | 礼金修改履历（增/删/改，含操作人与时间，便于对账追溯） |
 | GET | `/api/events/:id/settings` | 事项设置（无则 `data:null`） |
 | PUT | `/api/events/:id/settings` | 保存设置（upsert），含 `background` 字段 |
-| POST | `/api/upload/background` | 上传背景图（表单字段 `file`），返回 `{ url }` |
-| GET | `/uploads/<file>` | 静态访问已上传背景图 |
+| POST | `/api/upload/background` | 上传礼簿背景图（表单字段 `file`，需鉴权），返回 `{ url }` |
+| POST | `/api/upload/qr` | 上传副屏收款二维码（表单字段 `file`，需鉴权），返回 `{ url }` |
+| GET | `/uploads/<file>` | 静态访问已上传的背景图 / 二维码 |
 
-> 说明：`session`（自动重连用的 `lastEventId`）与访问 token 保留在客户端（`localStorage` / `wx.setStorageSync`），不上云，无对应表。密码哈希沿用前端 SHA-256 透传，后端不做明文存储；`POST /api/events/:id/verify` 校验成功后签发访问 token，礼金 / 设置读写及事项写操作需在请求头携带 `x-auth-token`，无效或过期返回 401，事项不匹配返回 403。
+> 说明：`session`（自动重连用的 `lastEventId`）与访问 token 保留在客户端（`localStorage` / `wx.setStorageSync`），不上云，无对应表。密码哈希沿用前端 SHA-256 透传，后端不做明文存储；`POST /api/events/:id/verify` 校验成功后签发访问 token，礼金 / 设置读写、事项写操作及背景图 / 二维码上传需在请求头携带 `x-auth-token`，无效或过期返回 401，事项不匹配返回 403。
 
 ---
 
